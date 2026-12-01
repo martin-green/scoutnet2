@@ -25,6 +25,9 @@ pub struct Config {
     /// Webhooks får gå till `http://` på den egna datorn (`SN_WEBHOOK_ALLOW_LOOPBACK`). Endast för
     /// utveckling och demo. Standard samma som `SN_DEV_LOGIN`.
     pub webhook_allow_loopback: bool,
+    /// SMTP-server för utskick (`SN_SMTP`, värd:port). I utvecklingsläge den lokala Mailpit på
+    /// `127.0.0.1:1025`. Tomt stänger av leveransen. Klienten saknar TLS och är bara för en lokal server.
+    pub smtp: Option<String>,
 }
 
 #[derive(Clone)]
@@ -88,6 +91,11 @@ impl Config {
             oidc,
             worker: env_flag("SN_WORKER", true),
             webhook_allow_loopback: env_flag("SN_WEBHOOK_ALLOW_LOOPBACK", dev_login),
+            smtp: match std::env::var("SN_SMTP") {
+                Ok(v) if v.trim().is_empty() => None,
+                Ok(v) => Some(v),
+                Err(_) => dev_login.then(|| "127.0.0.1:1025".to_owned()),
+            },
         })
     }
 

@@ -330,6 +330,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/bodies/{id}/mail/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Enhetens listor (för en kår även avdelningarnas) med antal mottagare. Kräver `mailing_lists_send`. */
+        get: operations["get_lists"];
+        put?: never;
+        /** Skapar en egen lista från ett urval i medlemslistan. Kräver `mailing_lists_manage`. */
+        post: operations["create_list"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/mail/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Enhetens utskick (avsändarnas arkiv). Kräver `mailing_lists_send`. */
+        get: operations["list_messages"];
+        put?: never;
+        /** Skickar ett utskick (eller ett testutskick till dig själv). Leveransen sker i jobbkön. */
+        post: operations["send_message"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/mail/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Förhandsvisar ett utskick: mottagare med skäl, de som saknar e-post, och meddelandet för en mottagare. */
+        post: operations["preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/bodies/{id}/meetings": {
         parameters: {
             query?: never;
@@ -485,6 +538,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/mail/lists/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Tar bort en egen lista. Utskick som redan har gått finns kvar i arkivet. */
+        delete: operations["delete_list"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mail/messages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ett utskick: meddelandet, bilagorna och (för avsändarsidan) leveransen per mottagare. */
+        get: operations["get_message"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mail/messages/{id}/attachments/{attachment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** En bilaga i ett utskick. Samma läsrätt som utskicket. */
+        get: operations["get_attachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me": {
         parameters: {
             query?: never;
@@ -622,6 +726,23 @@ export interface paths {
         };
         /** Händelser som rör en person: visningar av personkortet, visade personnummer och ändringar. */
         get: operations["person_audit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/{id}/mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Utskick till personen, till personens vårdnadshavare, eller till personen som vårdnadshavare. */
+        get: operations["person_archive"];
         put?: never;
         post?: never;
         delete?: never;
@@ -808,6 +929,27 @@ export interface components {
             last_used_at?: string | null;
             name: string;
             scopes: string[];
+        };
+        ArchiveItem: {
+            /** Format: int64 */
+            attachments: number;
+            category: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            list_names: string[];
+            reasons: string[];
+            sender_name: string;
+            subject: string;
+        };
+        AttachmentInfo: {
+            content_type: string;
+            filename: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            size: number;
         };
         AttendanceEntry: {
             /** Format: uuid */
@@ -1083,6 +1225,13 @@ export interface components {
             /** @description `memberlist` (krävs), `memberlist:contact`, `memberlist:ssno`. */
             scopes: string[];
         };
+        CreateList: {
+            /** @description `member`, `guardians` eller `both`. */
+            audience: string;
+            name: string;
+            /** @description Urval i medlemslistans filterspråk, t.ex. från en sparad vy: `status=active&troop_type=sparare`. */
+            query: string;
+        };
         CreateMeetings: {
             /**
              * Format: date
@@ -1155,6 +1304,20 @@ export interface components {
         DevLoginRequest: {
             /** Format: uuid */
             account_id: string;
+        };
+        Draft: {
+            /**
+             * @description Text i formatet: `# rubrik`, `**fet**`, `*kursiv*`, `- punkt`, `1. nummer`, `[text](https://…)`.
+             *     Fält: `{förnamn}`, `{barnets_namn}`, `{avdelning}`.
+             */
+            body: string;
+            /** @description `information`, `kallelse` eller `nyhetsbrev`. */
+            category?: string;
+            /** @description Listornas nycklar. */
+            lists: string[];
+            /** @description Mottagaren som förhandsvisningen visas för (index i listan över mottagare). */
+            preview_for?: number | null;
+            subject: string;
         };
         Flow: {
             /** Format: int64 */
@@ -1240,6 +1403,30 @@ export interface components {
             /** Format: uuid */
             id: string;
             last_name: string;
+        };
+        /** @description En lista som går att skicka till. */
+        ListDef: {
+            /** @description Adressen som går att komma ihåg, t.ex. `sparhundarna-vardnadshavare@bjorkdalen.lists.scouterna.se`. */
+            address: string;
+            /** @description `member` (medlemmen), `guardians` (vårdnadshavare) eller `both`. */
+            audience: string;
+            description: string;
+            /** @description Stabil nyckel, t.ex. `troop:<id>:guardians` eller `custom:<id>`. */
+            key: string;
+            /** @description `standard` eller `custom`. */
+            kind: string;
+            name: string;
+            /** Format: uuid */
+            owner_id: string;
+            owner_name: string;
+        };
+        ListInfo: components["schemas"]["ListDef"] & {
+            /** @description Egen lista som den inloggade får ta bort. */
+            can_delete: boolean;
+            can_send: boolean;
+            /** @description Mottagare som saknar e-postadress. */
+            missing_email: number;
+            recipients: number;
         };
         LogoutResponse: {
             /** @description Om sessionen kom från ScoutID: adress för att logga ut även där (RP-initierad utloggning). */
@@ -1474,6 +1661,36 @@ export interface components {
             organizer?: string | null;
             place?: string | null;
         };
+        MessageDetail: {
+            attachments: components["schemas"]["AttachmentInfo"][];
+            from: string;
+            /** @description Meddelandet som HTML i kårens mall (för den som läser i arkivet: med de egna fälten ifyllda). */
+            html: string;
+            /** @description Mottagarna och leveransen. Bara för den som får skicka från enheten. */
+            recipients?: components["schemas"]["RecipientStatus"][] | null;
+            summary: components["schemas"]["MessageSummary"];
+        };
+        MessageSummary: {
+            /** Format: int64 */
+            attachments: number;
+            category: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int64 */
+            failed: number;
+            /** Format: uuid */
+            id: string;
+            is_test: boolean;
+            list_names: string[];
+            /** Format: int64 */
+            pending: number;
+            /** Format: int32 */
+            recipient_count: number;
+            sender_name: string;
+            /** Format: int64 */
+            sent: number;
+            subject: string;
+        };
         ModuleInfo: {
             availability: components["schemas"]["Availability"];
             default_enabled: boolean;
@@ -1507,6 +1724,11 @@ export interface components {
             label: string;
             module: string;
             segment: string;
+        };
+        NewAttachment: {
+            /** @description Filen som base64. */
+            data: string;
+            filename: string;
         };
         NodeCounts: {
             /** Format: int64 */
@@ -1578,7 +1800,7 @@ export interface components {
          * @description Behörighet. Kärnans och de inbyggda modulernas, se `GET /v1/permissions`.
          * @enum {string}
          */
-        Permission: "body_read" | "members_read" | "members_contact_read" | "personal_read" | "national_id_read" | "members_manage" | "reports_read" | "audit_read" | "economy_read" | "modules_manage" | "attendance_read" | "attendance_write" | "program_read" | "program_write";
+        Permission: "body_read" | "members_read" | "members_contact_read" | "personal_read" | "national_id_read" | "members_manage" | "reports_read" | "audit_read" | "economy_read" | "modules_manage" | "attendance_read" | "attendance_write" | "program_read" | "program_write" | "mailing_lists_send" | "mailing_lists_manage";
         /** @description En behörighet i katalogen. */
         PermissionInfo: {
             description: string;
@@ -1766,6 +1988,15 @@ export interface components {
             /** @description Adress uppdateras automatiskt från SPAR. */
             spar_sync: boolean;
         };
+        Preview: {
+            from: string;
+            html: string;
+            missing_email: components["schemas"]["Recipient"][];
+            recipients: components["schemas"]["Recipient"][];
+            text: string;
+            /** @description T.ex. att texten verkar innehålla ett personnummer. */
+            warnings: string[];
+        };
         /** @description Fel enligt RFC 9457 (`application/problem+json`). */
         Problem: {
             /** @description Maskinläsbar felkod. */
@@ -1815,6 +2046,36 @@ export interface components {
             person_ids: string[];
             /** Format: uuid */
             step_id: string;
+        };
+        /** @description En mottagare med skäl. */
+        Recipient: {
+            /**
+             * Format: uuid
+             * @description Barnet, när mottagaren är vårdnadshavare.
+             */
+            child_id?: string | null;
+            email?: string | null;
+            /**
+             * Format: uuid
+             * @description Vårdnadshavaren som person, om hen finns i registret.
+             */
+            guardian_person_id?: string | null;
+            name: string;
+            /**
+             * Format: uuid
+             * @description Medlemmen, när mottagaren är medlemmen själv.
+             */
+            person_id?: string | null;
+            /** @description Varför personen får utskicket, t.ex. "Vårdnadshavare till Juni Björk (Spårhundarna)". */
+            reasons: string[];
+        };
+        RecipientStatus: {
+            email: string;
+            last_error?: string | null;
+            name: string;
+            reasons: string[];
+            /** @description `pending`, `sent` eller `failed`. */
+            status: string;
         };
         RefDto: {
             /** Format: uuid */
@@ -1895,6 +2156,11 @@ export interface components {
             id: string;
             last_name: string;
             pending: string[];
+        };
+        SendMessage: components["schemas"]["Draft"] & {
+            attachments?: components["schemas"]["NewAttachment"][];
+            /** @description Testutskick till avsändaren själv. */
+            test?: boolean;
         };
         SetModule: {
             /** @description `true` eller `false`. `null` tar bort enhetens eget val, så att valet ärvs igen. */
@@ -2791,6 +3057,209 @@ export interface operations {
             };
         };
     };
+    get_lists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kårens eller avdelningens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListInfo"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kårens eller avdelningens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateList"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListInfo"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_messages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kårens eller avdelningens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageSummary"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    send_message: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kårens eller avdelningens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendMessage"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageSummary"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description För många utskick i dag */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kårens eller avdelningens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Draft"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preview"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     create_meetings: {
         parameters: {
             query?: never;
@@ -3255,6 +3724,95 @@ export interface operations {
             };
         };
     };
+    delete_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Listans id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_message: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Utskickets id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageDetail"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_attachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Utskickets id */
+                id: string;
+                /** @description Bilagans id */
+                attachment: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Filen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     me: {
         parameters: {
             query?: never;
@@ -3614,6 +4172,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditLog"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    person_archive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Personens id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveItem"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             404: {

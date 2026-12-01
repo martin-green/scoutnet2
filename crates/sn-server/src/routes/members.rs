@@ -16,7 +16,7 @@ use super::bodies::{group_scope, load_visible_body};
 use crate::{
     AppState,
     auth::CurrentUser,
-    authz::Permission,
+    authz::{Permission, Principal},
     error::{ApiError, ApiResult},
 };
 
@@ -218,83 +218,19 @@ pub async fn list_members(
     let (_, _, body_path) = load_visible_body(&state, &user, &key, Permission::MEMBERS_READ).await?;
     let scope = group_scope(&state, &body_path).await?;
     let roots = user.0.roots_for(Permission::MEMBERS_READ);
-    let personal_roots = user.0.roots_for(Permission::PERSONAL_READ);
-    let economy_roots = user.0.roots_for(Permission::ECONOMY_READ);
-
-    let statuses = {
-        let s = csv_list(q.status.as_deref());
-        if s.is_empty() { vec!["active".to_owned()] } else { s }
-    };
-    validate_in(&statuses, &["active", "waiting", "pending"], "status")?;
-    let troop_types = csv_list(q.troop_type.as_deref());
-    validate_in(&troop_types, &TroopType::ALL.map(TroopType::as_str), "troop_type")?;
-    let sexes = csv_list(q.sex.as_deref());
-    validate_in(&sexes, &["male", "female", "other", "unknown"], "sex")?;
-    let police = csv_list(q.police_check.as_deref());
-    validate_in(&police, &["missing", "expired", "expiring", "valid", "not_required"], "police_check")?;
-    let fee_statuses = csv_list(q.fee_status.as_deref());
-    validate_in(&fee_statuses, &["paid", "unpaid", "overdue"], "fee_status")?;
+    let filters = Filters::parse(&q)?;
     let order = order_by(q.sort.as_deref())?;
     let limit = q.limit.unwrap_or(100).clamp(1, MAX_LIMIT);
     let offset = q.offset.unwrap_or(0).max(0);
-
-    let term = Term::containing(chrono::Local::now().date_naive());
-    let term_end = term.end().checked_add_days(Days::new(1)).unwrap_or_else(|| term.end());
-    let ctx = LateralCtx { term, term_end, personal_roots, economy_roots };
+    let ctx = LateralCtx::new(&user.0);
 
     // Två steg, så att listor över ett helt distrikt eller förbund går snabbt: urvalet (filter,
     // sortering, sida och totalt antal) räknar bara fram de tunga uppslagen som filter eller
     // sortering behöver. Övriga räknas fram för sidans rader.
-    let need = Laterals {
-        guardians: q.missing_guardian_email == Some(true),
-        attendance: order.contains("att."),
-        police: !police.is_empty() || order.contains("pc."),
-        fee: !fee_statuses.is_empty() || order.contains("fee."),
-    };
     let mut qb =
         QueryBuilder::<Postgres>::new("WITH hits AS (SELECT mc.id, count(*) OVER () AS total FROM member_current mc");
-    push_laterals(&mut qb, need, &ctx);
-    // Kårens räckvidd som parameter gör att urvalet kan använda index (se migration 0009).
-    qb.push(" WHERE mc.group_path <@ ").push_bind(scope).push("::ltree");
-    qb.push(" AND mc.effective_path <@ ").push_bind(body_path).push("::ltree");
-    qb.push(" AND mc.effective_path <@ ANY(").push_bind(roots).push("::text[]::ltree[])");
-    qb.push(" AND mc.membership_status = ANY(").push_bind(statuses).push(")");
-
-    if let Some(text) = q.q.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
-        if text.chars().all(|c| c.is_ascii_digit()) {
-            qb.push(" AND mc.member_no::text LIKE ").push_bind(format!("{text}%"));
-        } else {
-            qb.push(" AND lower(mc.first_name || ' ' || mc.last_name) LIKE ")
-                .push_bind(format!("%{}%", text.to_lowercase()));
-        }
-    }
-    if let Some(troop_id) = q.troop_id {
-        qb.push(" AND mc.troop_id = ").push_bind(troop_id);
-    }
-    if !troop_types.is_empty() {
-        qb.push(" AND mc.troop_type = ANY(").push_bind(troop_types).push(")");
-    }
-    if let Some(from) = q.born_from {
-        qb.push(" AND mc.birth_date >= make_date(").push_bind(from).push(", 1, 1)");
-    }
-    if let Some(to) = q.born_to {
-        qb.push(" AND mc.birth_date < make_date(").push_bind(to).push(" + 1, 1, 1)");
-    }
-    if let Some(leaders) = q.leaders {
-        qb.push(" AND mc.is_leader = ").push_bind(leaders);
-    }
-    if !sexes.is_empty() {
-        qb.push(" AND mc.sex = ANY(").push_bind(sexes).push(")");
-    }
-    if q.missing_guardian_email == Some(true) {
-        qb.push(" AND gu.n > 0 AND gu.n_email = 0");
-    }
-    if !police.is_empty() {
-        qb.push(" AND pc.status = ANY(").push_bind(police).push(")");
-    }
-    if !fee_statuses.is_empty() {
-        qb.push(" AND fee.status = ANY(").push_bind(fee_statuses).push(")");
-    }
+    push_laterals(&mut qb, filters.laterals(&order), &ctx);
+    filters.push_where(&mut qb, scope, body_path, roots);
     qb.push(" ORDER BY ").push(&order);
     qb.push(" LIMIT ").push_bind(limit).push(" OFFSET ").push_bind(offset);
     qb.push(
@@ -387,6 +323,126 @@ pub async fn list_members(
     }))
 }
 
+/// Ett tolkat och kontrollerat urval ur [`MemberQuery`].
+struct Filters {
+    statuses: Vec<String>,
+    troop_types: Vec<String>,
+    sexes: Vec<String>,
+    police: Vec<String>,
+    fee_statuses: Vec<String>,
+    text: Option<String>,
+    troop_id: Option<Uuid>,
+    born_from: Option<i32>,
+    born_to: Option<i32>,
+    leaders: Option<bool>,
+    missing_guardian_email: bool,
+}
+
+impl Filters {
+    fn parse(q: &MemberQuery) -> ApiResult<Self> {
+        let statuses = {
+            let s = csv_list(q.status.as_deref());
+            if s.is_empty() { vec!["active".to_owned()] } else { s }
+        };
+        validate_in(&statuses, &["active", "waiting", "pending"], "status")?;
+        let troop_types = csv_list(q.troop_type.as_deref());
+        validate_in(&troop_types, &TroopType::ALL.map(TroopType::as_str), "troop_type")?;
+        let sexes = csv_list(q.sex.as_deref());
+        validate_in(&sexes, &["male", "female", "other", "unknown"], "sex")?;
+        let police = csv_list(q.police_check.as_deref());
+        validate_in(&police, &["missing", "expired", "expiring", "valid", "not_required"], "police_check")?;
+        let fee_statuses = csv_list(q.fee_status.as_deref());
+        validate_in(&fee_statuses, &["paid", "unpaid", "overdue"], "fee_status")?;
+        Ok(Self {
+            statuses,
+            troop_types,
+            sexes,
+            police,
+            fee_statuses,
+            text: q.q.as_deref().map(str::trim).filter(|t| !t.is_empty()).map(str::to_owned),
+            troop_id: q.troop_id,
+            born_from: q.born_from,
+            born_to: q.born_to,
+            leaders: q.leaders,
+            missing_guardian_email: q.missing_guardian_email == Some(true),
+        })
+    }
+
+    /// De tunga uppslag som filtren och sorteringen behöver.
+    fn laterals(&self, order: &str) -> Laterals {
+        Laterals {
+            guardians: self.missing_guardian_email,
+            attendance: order.contains("att."),
+            police: !self.police.is_empty() || order.contains("pc."),
+            fee: !self.fee_statuses.is_empty() || order.contains("fee."),
+        }
+    }
+
+    /// `WHERE` med enheten, behörigheten och filtren.
+    fn push_where(&self, qb: &mut QueryBuilder<Postgres>, scope: String, body_path: String, roots: Vec<String>) {
+        // Kårens räckvidd som parameter gör att urvalet kan använda index (se migration 0009).
+        qb.push(" WHERE mc.group_path <@ ").push_bind(scope).push("::ltree");
+        qb.push(" AND mc.effective_path <@ ").push_bind(body_path).push("::ltree");
+        qb.push(" AND mc.effective_path <@ ANY(").push_bind(roots).push("::text[]::ltree[])");
+        qb.push(" AND mc.membership_status = ANY(").push_bind(self.statuses.clone()).push(")");
+        if let Some(text) = &self.text {
+            if text.chars().all(|c| c.is_ascii_digit()) {
+                qb.push(" AND mc.member_no::text LIKE ").push_bind(format!("{text}%"));
+            } else {
+                qb.push(" AND lower(mc.first_name || ' ' || mc.last_name) LIKE ")
+                    .push_bind(format!("%{}%", text.to_lowercase()));
+            }
+        }
+        if let Some(troop_id) = self.troop_id {
+            qb.push(" AND mc.troop_id = ").push_bind(troop_id);
+        }
+        if !self.troop_types.is_empty() {
+            qb.push(" AND mc.troop_type = ANY(").push_bind(self.troop_types.clone()).push(")");
+        }
+        if let Some(from) = self.born_from {
+            qb.push(" AND mc.birth_date >= make_date(").push_bind(from).push(", 1, 1)");
+        }
+        if let Some(to) = self.born_to {
+            qb.push(" AND mc.birth_date < make_date(").push_bind(to).push(" + 1, 1, 1)");
+        }
+        if let Some(leaders) = self.leaders {
+            qb.push(" AND mc.is_leader = ").push_bind(leaders);
+        }
+        if !self.sexes.is_empty() {
+            qb.push(" AND mc.sex = ANY(").push_bind(self.sexes.clone()).push(")");
+        }
+        if self.missing_guardian_email {
+            qb.push(" AND gu.n > 0 AND gu.n_email = 0");
+        }
+        if !self.police.is_empty() {
+            qb.push(" AND pc.status = ANY(").push_bind(self.police.clone()).push(")");
+        }
+        if !self.fee_statuses.is_empty() {
+            qb.push(" AND fee.status = ANY(").push_bind(self.fee_statuses.clone()).push(")");
+        }
+    }
+}
+
+/// Filterspråket som tjänst (docs/06-moduler.md, avsnitt 13): alla personer under enheten som
+/// matchar urvalet och som `principal` får se, högst `max` stycken. Samma filter och behörighet som
+/// medlemslistan, så en modul (t.ex. E-postlistor) får aldrig fler personer än användaren ser där.
+pub async fn matching_people(
+    state: &AppState,
+    principal: &Principal,
+    body_path: &str,
+    q: &MemberQuery,
+    max: i64,
+) -> ApiResult<Vec<Uuid>> {
+    let scope = group_scope(state, body_path).await?;
+    let filters = Filters::parse(q)?;
+    let ctx = LateralCtx::new(principal);
+    let mut qb = QueryBuilder::<Postgres>::new("SELECT mc.id FROM member_current mc");
+    push_laterals(&mut qb, filters.laterals(""), &ctx);
+    filters.push_where(&mut qb, scope, body_path.to_owned(), principal.roots_for(Permission::MEMBERS_READ));
+    qb.push(" ORDER BY mc.last_name, mc.first_name, mc.id LIMIT ").push_bind(max);
+    Ok(qb.build_query_scalar().fetch_all(&state.db).await?)
+}
+
 /// Tunga uppslag per person i medlemslistan.
 #[derive(Clone, Copy)]
 #[expect(clippy::struct_excessive_bools, reason = "en flagga per uppslag, oberoende av varandra")]
@@ -406,6 +462,19 @@ struct LateralCtx {
     term_end: NaiveDate,
     personal_roots: Vec<String>,
     economy_roots: Vec<String>,
+}
+
+impl LateralCtx {
+    fn new(principal: &Principal) -> Self {
+        let term = Term::containing(chrono::Local::now().date_naive());
+        let term_end = term.end().checked_add_days(Days::new(1)).unwrap_or_else(|| term.end());
+        Self {
+            term,
+            term_end,
+            personal_roots: principal.roots_for(Permission::PERSONAL_READ),
+            economy_roots: principal.roots_for(Permission::ECONOMY_READ),
+        }
+    }
 }
 
 /// Lägger till de uppslag som behövs. Registerutdrag och avgifter räknas bara fram där användaren

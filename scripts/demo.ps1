@@ -35,6 +35,7 @@ function Sql([string]$db, [string]$sql) { (docker compose exec -T db psql -U sco
 Step 'Startar PostgreSQL och ScoutID (Keycloak) i Docker'
 docker compose up -d --wait db; Assert-Ok 'docker compose up db'
 docker compose up -d keycloak; Assert-Ok 'docker compose up keycloak'
+docker compose up -d mailpit; Assert-Ok 'docker compose up mailpit'   # utskick från E-postlistor: http://127.0.0.1:8025
 
 if (-not $SkipBuild) {
     Step 'Bygger servern (release)'

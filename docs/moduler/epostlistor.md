@@ -426,7 +426,7 @@ Modulens egna tabeller ligger i schemat `mailing_lists`:
 
 | Etapp | Innehåll | Klart när |
 |---|---|---|
-| 0. Demo i prototypen (cirka 1 vecka) | Standardlistor per avdelning med läsbara adresser, *Skapa e-postlista av vyn* med målgrupp och skäl, skriv ett utskick med formatering och en bilaga och förhandsvisa det (skickas till en lokal testserver som Mailpit), arkivet i Min profil | Hela flödet kan visas lokalt |
+| 0. Demo i prototypen ✅ | Standardlistor per avdelning med läsbara adresser, *Skapa e-postlista av vyn* med målgrupp och skäl, skriv ett utskick med formatering och en bilaga och förhandsvisa det (skickas till en lokal testserver som Mailpit), arkivet i Min profil | Hela flödet kan visas lokalt Klart 2026-12-01: standardlistor och egna listor från en sparad vy, förhandsvisning per mottagare, varning för personnummer, bilagor kontrolleras efter innehållet, leverans via jobbkön till Mailpit, arkivet under fliken Utskick. Kortnamnet räknas fram ur enhetens namn tills kärnan har kortnamn. |
 | 1. Listor och utskick | Standard- och egna listor, utskick via EU-tjänst med formatering och bilagor, mallar, arkiv, studsar till kärnan | Pilotkårer slutar använda Mailman-listorna |
 | 2. Listadresser och kontroll av avsändaren | Kortnamn för kårer, läsbara adresser och alias, inkommande e-post, DMARC, bekräftelse med ScoutID, moderering, takt, funktionsadresser, import av de slumpade adresserna som alias | Kårernas adresser (t.ex. `ledare@bjorkdalen.lists.scouterna.se`) fungerar via Scoutnet 2. Inga meddelanden från avsändare utan rätt når mottagarna i pilotkårerna. |
 | 3. Synk | Google Workspace och M365 med händelser och statussida | Externa synkskript kan stängas av |

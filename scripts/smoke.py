@@ -363,10 +363,10 @@ check(st == 200 and {"attendance", "grants", "statistics", "integrations"}
       and mods_by_id["grants"]["depends_on"] == ["attendance"] and mods_by_id["billing"]["availability"] == "planned",
       f"modulkatalog: {len(cat)} moduler, Bidrag kräver Närvaro, Fakturering är planerad")
 st, kb, _ = call(kar, "GET", f"/v1/bodies/{key}")
-check(st == 200 and [n["segment"] for n in kb["nav"]] == ["narvaro", "bidrag", "statistik", "integrationer"],
+check(st == 200 and [n["segment"] for n in kb["nav"]] == ["narvaro", "bidrag", "statistik", "epost", "integrationer"],
       "kårens menyval kommer från modulerna")
 _, lb, _ = call(leader, "GET", f"/v1/bodies/{tkey}")
-check([n["segment"] for n in lb["nav"]] == ["narvaro", "bidrag", "marken", "statistik"],
+check([n["segment"] for n in lb["nav"]] == ["narvaro", "bidrag", "marken", "statistik", "epost"],
       "avdelningsledaren ser bara modulerna hen har behörighet till")
 check(call(reg, "PUT", f"/v1/bodies/{key}/modules/grants", {"enabled": False}, csrf)[0] == 403,
       "registrerare får inte välja moduler (403)")
@@ -584,6 +584,80 @@ check(call(me_scout, "POST", f"/v1/people/{person}/program/report", {"step_id": 
       "scouten kan inte anmäla åt någon annan")
 st, wd, _ = call(me_scout, "DELETE", f"/v1/people/{sme3['person_id']}/program/report/{openable[0]}", None, csrf)
 check(st == 200 and not any(p["step_id"] == openable[0] for p in wd["progress"]), "scouten tar tillbaka sin anmälan")
+
+# Modul E-postlistor (docs/moduler/epostlistor.md). Utskicken levereras till Mailpit (docker compose up -d mailpit).
+def mailpit():
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:8025/api/v1/messages?limit=200", timeout=2) as r:
+            return json.loads(r.read())
+    except OSError:
+        return None
+
+
+st, ml, _ = call(reg, "GET", f"/v1/bodies/{key}/mail/lists")
+by_key = {x["key"]: x for x in ml} if st == 200 else {}
+kar_leaders = next((x for x in ml if x["key"].endswith(":leaders") and x["key"].startswith("group:")), None) if st == 200 else None
+check(st == 200 and kar_leaders and kar_leaders["address"].startswith("ledare@") and kar_leaders["recipients"] > 0
+      and any(x["key"].startswith("troop:") and x["audience"] == "guardians" for x in ml),
+      f"E-postlistor: {len(ml)} listor för kåren, t.ex. {kar_leaders and kar_leaders['address']} ({kar_leaders and kar_leaders['recipients']} mottagare)")
+st, tl2, _ = call(leader, "GET", f"/v1/bodies/{tkey}/mail/lists")
+tguard = next(x for x in tl2 if x["key"].endswith(":guardians"))
+check(st == 200 and len(tl2) >= 3 and all(x["can_send"] for x in tl2) and "-vardnadshavare@" in tguard["address"],
+      f"avdelningens listor: {', '.join(x['address'] for x in tl2[:3])}")
+draft = {"lists": [tguard["key"]], "subject": "Hajk i helgen",
+         "body": "# Hej {förnamn}!\n\n**{barnets_namn}** ska ha med:\n\n- Sovsäck\n- Matsäck\n\n<script>x</script>"}
+st, pv, _ = call(leader, "POST", f"/v1/bodies/{tkey}/mail/preview", draft, csrf)
+check(st == 200 and pv["recipients"] and pv["recipients"][0]["reasons"][0].startswith("Vårdnadshavare till")
+      and "<strong>" in pv["html"] and "<script>" not in pv["html"] and "{barnets_namn}" not in pv["html"],
+      f"förhandsvisning: {len(pv['recipients'])} vårdnadshavare, {len(pv['missing_email'])} utan e-post, fält ifyllda")
+st, pv2, _ = call(leader, "POST", f"/v1/bodies/{tkey}/mail/preview", {**draft, "body": "Juni 150301-1234"}, csrf)
+check(st == 200 and pv2["warnings"] and call(leader, "POST", f"/v1/bodies/{tkey}/mail/messages",
+      {**draft, "body": "Juni 150301-1234"}, csrf)[0] == 400, "personnummer i texten ger varning och stoppas")
+check(call(leader, "POST", f"/v1/bodies/{tkey}/mail/messages",
+           {**draft, "attachments": [{"filename": "virus.exe", "data": base64.b64encode(b"MZ\x90\x00").decode()}]}, csrf)[0] == 400,
+      "bilagor kontrolleras efter innehållet (program stoppas)")
+pdf = base64.b64encode(b"%PDF-1.4\n% Packlista\n%%EOF\n").decode()
+before = mailpit()
+st, sent, _ = call(leader, "POST", f"/v1/bodies/{tkey}/mail/messages",
+                   {**draft, "attachments": [{"filename": "packlista.pdf", "data": pdf}]}, csrf)
+check(st == 201 and sent["recipient_count"] == len(pv["recipients"]) and sent["attachments"] == 1,
+      f"utskick till {sent.get('recipient_count')} vårdnadshavare med en PDF")
+if before is not None:
+    t0 = time.time()
+    while time.time() - t0 < 15:
+        _, md3, _ = call(leader, "GET", f"/v1/mail/messages/{sent['id']}")
+        if md3["summary"]["pending"] == 0:
+            break
+        time.sleep(0.2)
+    after = mailpit()
+    newest = [m for m in after["messages"] if m["Subject"] == "Hajk i helgen"]
+    check(md3["summary"]["sent"] == sent["recipient_count"] and after["total"] - before["total"] >= sent["recipient_count"]
+          and newest and newest[0]["Attachments"] == 1 and "via" in newest[0]["From"]["Name"],
+          f"levererat till Mailpit: {md3['summary']['sent']} meddelanden på {(time.time() - t0) * 1000:.0f} ms, med bilaga")
+else:
+    print("HOPPAR ÖVER leverans till Mailpit (docker compose up -d mailpit)")
+# Egen lista från ett urval i medlemslistan, med vårdnadshavare som målgrupp.
+st, cl, _ = call(reg, "POST", f"/v1/bodies/{key}/mail/lists",
+                 {"name": "Spårare – föräldrar", "query": "status=active&troop_type=sparare&leaders=false&sort=name", "audience": "guardians"}, csrf)
+check(st == 201 and cl["kind"] == "custom" and cl["recipients"] > 0 and cl["address"].startswith("sparare-foraldrar@"),
+      f"egen lista från ett urval: {cl.get('address')} ({cl.get('recipients')} vårdnadshavare)")
+check(call(leader, "POST", f"/v1/bodies/{key}/mail/lists", {"name": "X", "query": "", "audience": "member"}, csrf)[0] in (403, 404),
+      "avdelningsledaren kan inte skapa listor för kåren")
+check(call(reg, "DELETE", f"/v1/mail/lists/{cl['key'].split(':')[1]}", None, csrf)[0] == 204, "egen lista borttagen")
+# Arkivet: scouten får ett utskick till sin avdelnings scouter och ser det på Min profil.
+arch_scout = login("Scout")
+_, asme, _ = call(arch_scout, "GET", "/v1/me")
+_, own_p, _ = call(arch_scout, "GET", f"/v1/people/{asme['person_id']}")
+troop_scouts = next(x for x in ml if x["key"].endswith(":scouts") and x["owner_name"] == own_p["troop"]["name"])
+st, s2, _ = call(reg, "POST", f"/v1/bodies/{key}/mail/messages",
+                 {"lists": [troop_scouts["key"]], "subject": "Info till scouterna", "body": "Hej {förnamn}!"}, csrf)
+st2, arch, _ = call(arch_scout, "GET", f"/v1/people/{asme['person_id']}/mail")
+st3, amsg, _ = call(arch_scout, "GET", f"/v1/mail/messages/{s2['id']}")
+check(st == 201 and st2 == 200 and any(a["id"] == s2["id"] for a in arch) and st3 == 200 and amsg["recipients"] is None
+      and asme["name"].split()[0] in amsg["html"], "scouten ser utskicket i sitt arkiv, med sitt namn, men inte mottagarlistan")
+check(call(arch_scout, "GET", f"/v1/mail/messages/{sent['id']}")[0] == 404 and call(arch_scout, "GET", f"/v1/bodies/{key}/mail/lists")[0] in (403, 404),
+      "scouten ser inte andras utskick eller kårens listor")
+check(any(t["module"] == "mailing_lists" for t in own_p["module_tabs"]), "fliken Utskick på Min profil")
 
 scout = login("Scout")
 st, sme, _ = call(scout, "GET", "/v1/me")

@@ -44,6 +44,7 @@ use crate::{
 pub mod attendance;
 pub mod grants;
 pub mod integrations;
+pub mod mailing_lists;
 pub mod program;
 pub mod statistics;
 
@@ -172,6 +173,7 @@ pub static MODULES: &[&dyn Module] = &[
     &grants::Grants,
     &program::Program,
     &statistics::Statistics,
+    &mailing_lists::MailingLists,
     &integrations::Integrations,
 ];
 
@@ -198,21 +200,6 @@ static PLANNED: &[Manifest] = &[
                       ögonblicksbild 31 december, årsmöten som hålls och protokollförs digitalt, kontroll av \
                       reglerna i realtid och godkännande med ScoutID. Plan: docs/moduler/statsbidrag.md.",
         icon: "🏛️",
-        availability: Availability::Planned,
-        default_enabled: false,
-        depends_on: &[],
-        nav: &[],
-        ..Manifest::EMPTY
-    },
-    Manifest {
-        id: "mailing_lists",
-        name: "E-postlistor",
-        description: "Listor som skapas av sig själva för varje avdelning och uppdateras efter avdelning, roll och \
-                      ålder, med vårdnadshavare som egen målgrupp. Adresser som går att komma ihåg \
-                      (ledare@<kår>.lists.scouterna.se) med kontroll av avsändaren, utskick med formatering och \
-                      bilagor från Scoutnet 2 eller e-postklienten, utskicksarkiv för föräldrar, studsar som syns i \
-                      medlemslistan och synk till Google Workspace. Plan: docs/moduler/epostlistor.md.",
-        icon: "✉️",
         availability: Availability::Planned,
         default_enabled: false,
         depends_on: &[],

@@ -34,6 +34,7 @@ fn test_app() -> Router {
         oidc: None,
         worker: false,
         webhook_allow_loopback: false,
+        smtp: None,
     };
     app(&AppState::new(db, config).expect("appstate"))
 }
