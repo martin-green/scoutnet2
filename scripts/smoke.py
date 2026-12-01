@@ -104,8 +104,8 @@ check(call(reg, "GET", f"/v1/bodies/{group_id}/members?sort=evil;drop")[0] == 40
 
 person = page["items"][0]["id"]
 st, detail, _ = call(reg, "GET", f"/v1/people/{person}")
-check(st == 200 and "national_id_read" in detail["permissions"],
-      f"persondetalj: {len(detail['guardians'])} vårdnadshavare, närvaro {detail['attendance']}")
+check(st == 200 and "national_id_read" in detail["permissions"] and "attendance" not in detail,
+      f"persondetalj: {len(detail['guardians'])} vårdnadshavare, flikar från moduler {[t['label'] for t in detail['module_tabs']]}")
 st, pnr, _ = call(reg, "POST", f"/v1/people/{person}/reveal-national-id", None, {"x-sn-csrf": "1"})
 check(st == 200 and pnr["national_id"][9:12] >= "980", "registrerare kan visa testpersonnummer (loggas)")
 
@@ -416,6 +416,109 @@ check(st == 200 and dstat["totals"]["active"] > stat["totals"]["active"] and dst
 st, tstat, _ = call(leader, "GET", f"/v1/bodies/{tkey}/statistics")
 check(st == 200 and tstat["flows"] == [] and tstat["trend"][-1]["active"] > 0,
       "statistik för avdelningen räknas på placeringar")
+
+# Utbyggnadspunkter i kärnan (docs/06-moduler.md, avsnitt 4.2): behörigheter och flikar från
+# moduler, händelser via outboxen, jobbkön och webhooks som första mottagare.
+st, perms, _ = call(reg, "GET", "/v1/permissions")
+pby = {p["key"]: p for p in perms}
+check(st == 200 and pby["attendance_read"]["module"] == "attendance" and pby["members_read"]["module"] is None
+      and {"ledare", "avdelningsledare"} <= {r["key"] for r in pby["attendance_write"]["roles"]}
+      and "kassor" not in {r["key"] for r in pby["attendance_read"]["roles"]},
+      f"behörighetskatalog: {len(perms)} behörigheter, varav {sum(1 for p in perms if p['module'])} från moduler")
+check(any(t["module"] == "attendance" and t["key"] == "narvaro" for t in detail["module_tabs"]),
+      "personkortet får fliken Närvaro från modulen")
+st, patt, _ = call(reg, "GET", f"/v1/people/{person}/attendance")
+check(st == 200 and patt["recorded"] >= patt["present"] and all(m["troop"]["kind"] == "troop" for m in patt["meetings"]),
+      f"modulens anrop för fliken: {patt['present']} av {patt['recorded']} möten {patt['term']}")
+selfp = login("Scout")
+_, sme2, _ = call(selfp, "GET", "/v1/me")
+st, own_att, _ = call(selfp, "GET", f"/v1/people/{sme2['person_id']}/attendance")
+_, own_card, _ = call(selfp, "GET", f"/v1/people/{sme2['person_id']}")
+check(st == 200 and any(t["key"] == "narvaro" for t in own_card["module_tabs"])
+      and call(selfp, "GET", f"/v1/people/{person}/attendance")[0] == 404,
+      "scouten ser sin egen närvaro, men inte andras")
+call(kar, "PUT", f"/v1/bodies/{key}/modules/grants", {"enabled": False}, csrf)
+call(kar, "PUT", f"/v1/bodies/{key}/modules/attendance", {"enabled": False}, csrf)
+_, off_card, _ = call(reg, "GET", f"/v1/people/{person}")
+st, off_att, _ = call(reg, "GET", f"/v1/people/{person}/attendance")
+check(not any(t["module"] == "attendance" for t in off_card["module_tabs"]) and st == 404
+      and off_att["code"] == "module_disabled", "Närvaro av: fliken försvinner och anropet spärras av kärnan")
+call(kar, "PUT", f"/v1/bodies/{key}/modules/attendance", {"enabled": None}, csrf)
+call(kar, "PUT", f"/v1/bodies/{key}/modules/grants", {"enabled": None}, csrf)
+
+# Webhooks: en mottagare på den egna datorn tar emot händelser, och signaturen kontrolleras.
+import base64 as _b64, hashlib, hmac, threading, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+received = []
+
+
+class Hook(BaseHTTPRequestHandler):
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers["content-length"]))
+        received.append(({k.lower(): v for k, v in self.headers.items()}, body))
+        self.send_response(204)
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+hook_srv = ThreadingHTTPServer(("127.0.0.1", 0), Hook)
+threading.Thread(target=hook_srv.serve_forever, daemon=True).start()
+hook_url = f"http://127.0.0.1:{hook_srv.server_port}/scoutnet"
+
+
+def wait_for(pred, seconds=10):
+    end = time.time() + seconds
+    while time.time() < end:
+        hit = next((r for r in received if pred(json.loads(r[1]))), None)
+        if hit:
+            return hit
+        time.sleep(0.1)
+    return None
+
+
+def verify(secret, headers, body):
+    key = _b64.b64decode(secret.removeprefix("whsec_"))
+    signed = f"{headers['webhook-id']}.{headers['webhook-timestamp']}.".encode() + body
+    expected = "v1," + _b64.b64encode(hmac.new(key, signed, hashlib.sha256).digest()).decode()
+    return hmac.compare_digest(expected, headers["webhook-signature"])
+
+
+check(call(reg, "POST", f"/v1/bodies/{key}/webhooks", {"url": "https://10.0.0.5/x"}, csrf)[0] == 400
+      and call(reg, "POST", f"/v1/bodies/{key}/webhooks", {"url": "https://169.254.169.254/latest"}, csrf)[0] == 400,
+      "webhooks till interna nät avvisas (SSRF)")
+check(call(leader, "GET", f"/v1/bodies/{key}/webhooks")[0] == 404, "avdelningsledare ser inte kårens webhooks")
+st, wh, _ = call(reg, "POST", f"/v1/bodies/{key}/webhooks",
+                 {"url": hook_url, "description": "Kårens system", "events": ["placement.changed"]}, csrf)
+check(st == 201 and wh["secret"].startswith("whsec_") and wh["info"]["events"] == ["placement.changed"],
+      "webhook skapad, nyckeln visas en gång")
+t0 = time.time()
+st, _, _ = call(reg, "POST", f"/v1/webhooks/{wh['info']['id']}/ping", None, csrf)
+ping = wait_for(lambda e: e["type"] == "integrations.ping")
+check(st == 202 and ping is not None and verify(wh["secret"], *ping),
+      f"testhändelse levererad och signerad ({(time.time() - t0) * 1000:.0f} ms genom outbox, kö och anrop)")
+st, mv2, _ = call(reg, "POST", f"/v1/bodies/{key}/bulk",
+                  {"action": "move", "person_ids": [mover["id"]], "troop_id": troop_ids[-1]}, csrf)
+moved_ev = wait_for(lambda e: e["type"] == "placement.changed" and e["subject"]["id"] == mover["id"])
+payload = json.loads(moved_ev[1]) if moved_ev else {}
+check(moved_ev is not None and verify(wh["secret"], *moved_ev) and payload["data"]["troop_id"] == troop_ids[-1]
+      and payload["body"]["kind"] == "group" and "first_name" not in json.dumps(payload),
+      "flytten ger placement.changed till kårens system, med id:n men utan personuppgifter")
+call(reg, "POST", f"/v1/bodies/{key}/bulk",
+     {"action": "move", "person_ids": [mover["id"]], "troop_id": orig_troop, "patrol_id": orig_patrol}, csrf)
+time.sleep(0.5)
+check(not any(json.loads(b)["type"] == "attendance.recorded" for _, b in received),
+      "mottagaren får bara de händelser den har valt")
+st, whl, _ = call(reg, "GET", f"/v1/bodies/{key}/webhooks")
+delivered = [d for d in whl["deliveries"] if d["status"] == "delivered"]
+check(st == 200 and len(whl["endpoints"]) == 1 and len(delivered) >= 3 and all(d["response_status"] == 204 for d in delivered),
+      f"leveranslogg: {len(delivered)} levererade")
+check(call(reg, "DELETE", f"/v1/webhooks/{wh['info']['id']}", None, csrf)[0] == 204
+      and call(reg, "GET", f"/v1/bodies/{key}/webhooks")[2] is not None
+      and not call(reg, "GET", f"/v1/bodies/{key}/webhooks")[1]["endpoints"], "webhook borttagen")
+hook_srv.shutdown()
 
 scout = login("Scout")
 st, sme, _ = call(scout, "GET", "/v1/me")

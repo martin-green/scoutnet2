@@ -46,8 +46,8 @@ pub struct ViewQuery {
 
 fn list_permission(list: &str) -> ApiResult<Permission> {
     match list {
-        "members" | "waiting" => Ok(Permission::MembersRead),
-        "organisation" => Ok(Permission::BodyRead),
+        "members" | "waiting" => Ok(Permission::MEMBERS_READ),
+        "organisation" => Ok(Permission::BODY_READ),
         other => Err(ApiError::BadRequest(format!("okänd lista: {other}"))),
     }
 }
@@ -171,7 +171,7 @@ pub async fn delete_view(
     if !visible {
         return Err(ApiError::NotFound);
     }
-    if !mine && !user.0.can(Permission::MembersManage, &path) {
+    if !mine && !user.0.can(Permission::MEMBERS_MANAGE, &path) {
         return Err(ApiError::Forbidden);
     }
     sqlx::query("DELETE FROM saved_view WHERE id = $1").bind(id).execute(&state.db).await?;

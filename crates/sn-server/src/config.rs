@@ -4,6 +4,7 @@ use anyhow::Context;
 
 /// Konfiguration från miljövariabler. Inga hemligheter i kod eller repo.
 #[derive(Debug, Clone)]
+#[expect(clippy::struct_excessive_bools, reason = "oberoende inställningar från miljövariabler")]
 pub struct Config {
     pub database_url: String,
     pub bind: SocketAddr,
@@ -18,6 +19,12 @@ pub struct Config {
     pub public_url: String,
     /// Inloggning via `ScoutID` (OIDC). `None` stänger av den.
     pub oidc: Option<OidcConfig>,
+    /// Kör jobbkön i den här processen (`SN_WORKER`, standard på). I produktion kan den köras i
+    /// egna poddar. Flera instanser kan köra kön samtidigt.
+    pub worker: bool,
+    /// Webhooks får gå till `http://` på den egna datorn (`SN_WEBHOOK_ALLOW_LOOPBACK`). Endast för
+    /// utveckling och demo. Standard samma som `SN_DEV_LOGIN`.
+    pub webhook_allow_loopback: bool,
 }
 
 #[derive(Clone)]
@@ -79,6 +86,8 @@ impl Config {
                 .trim_end_matches('/')
                 .to_owned(),
             oidc,
+            worker: env_flag("SN_WORKER", true),
+            webhook_allow_loopback: env_flag("SN_WEBHOOK_ALLOW_LOOPBACK", dev_login),
         })
     }
 

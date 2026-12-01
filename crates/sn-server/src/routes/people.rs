@@ -73,7 +73,9 @@ pub struct PersonDetail {
     /// Avslutade roller (Scoutnet: Rollhistorik).
     pub role_history: Vec<RoleHistoryDto>,
     pub placements: Vec<PlacementDto>,
-    pub attendance: AttendanceSummary,
+    /// Flikar från moduler som är på för personens enhet och som den inloggade får se.
+    /// Varje flik hämtar sina data från modulens eget anrop (docs/06-moduler.md, avsnitt 4.2).
+    pub module_tabs: Vec<crate::modules::PersonTabDto>,
     /// Den inloggades behörigheter för just den här personen.
     pub permissions: Vec<Permission>,
     pub is_self: bool,
@@ -257,13 +259,6 @@ pub struct PlacementDto {
 }
 
 #[derive(Debug, Serialize, ToSchema)]
-pub struct AttendanceSummary {
-    pub term: String,
-    pub present: i64,
-    pub total: i64,
-}
-
-#[derive(Debug, Serialize, ToSchema)]
 pub struct NationalIdResponse {
     pub national_id: String,
 }
@@ -393,19 +388,18 @@ pub async fn get_person(
     let p = &user.0;
     let row = load_row(&state, id).await?.ok_or(ApiError::NotFound)?;
     let is_self = p.person_id == row.id;
-    if !is_self && !p.can(Permission::MembersRead, &row.effective_path) {
+    if !is_self && !p.can(Permission::MEMBERS_READ, &row.effective_path) {
         return Err(ApiError::NotFound);
     }
     let path = row.effective_path.as_str();
-    let contact = is_self || p.can(Permission::MembersContactRead, path);
-    let personal = is_self || p.can(Permission::PersonalRead, path);
-    let economy = is_self || p.can(Permission::EconomyRead, path);
-    let manage = p.can(Permission::MembersManage, path);
+    let contact = is_self || p.can(Permission::MEMBERS_CONTACT_READ, path);
+    let personal = is_self || p.can(Permission::PERSONAL_READ, path);
+    let economy = is_self || p.can(Permission::ECONOMY_READ, path);
+    let manage = p.can(Permission::MEMBERS_MANAGE, path);
     let today = chrono::Local::now().date_naive();
-    let term = Term::containing(today);
     let db = &state.db;
 
-    let (addresses, guardians, household, consents, merits, custom_fields, roles, role_history, placements, attendance) = tokio::try_join!(
+    let (addresses, guardians, household, consents, merits, custom_fields, roles, role_history, placements) = tokio::try_join!(
         sqlx::query_as::<_, AddressDto>(
             "SELECT address_type, is_primary, care_of, line1, line2, line3, postcode, city, country_code, valid_from, valid_to
              FROM person_address WHERE person_id = $1 AND (NOT $2 OR address_type = 'postal')
@@ -468,16 +462,8 @@ pub async fn get_person(
         )
         .bind(id)
         .fetch_all(db),
-        sqlx::query_as::<_, (i64, i64)>(
-            "SELECT count(*) FILTER (WHERE a.status = 'present'), count(*)
-             FROM attendance a JOIN meeting m ON m.id = a.meeting_id
-             WHERE a.person_id = $1 AND m.starts_at >= $2 AND m.starts_at <= $3",
-        )
-        .bind(id)
-        .bind(term.start())
-        .bind(term.end())
-        .fetch_one(db),
     )?;
+    let module_tabs = crate::modules::person_tabs(&state, p, path, is_self).await?;
 
     // Känsliga grupper hämtas bara om de får visas.
     let (police, police_history, follow_ups, fees) = tokio::try_join!(
@@ -543,8 +529,8 @@ pub async fn get_person(
     .await;
 
     let mut permissions: Vec<Permission> = p.permissions_on(path).into_iter().collect();
-    if is_self && !permissions.contains(&Permission::MembersRead) {
-        permissions.push(Permission::MembersRead);
+    if is_self && !permissions.contains(&Permission::MEMBERS_READ) {
+        permissions.push(Permission::MEMBERS_READ);
     }
 
     let household = row.household_id.zip(row.household_name).map(|(hid, name)| HouseholdDto {
@@ -553,7 +539,7 @@ pub async fn get_person(
         members: household
             .into_iter()
             .filter(|(.., member_path)| {
-                is_self || member_path.as_deref().is_some_and(|mp| p.can(Permission::MembersRead, mp))
+                is_self || member_path.as_deref().is_some_and(|mp| p.can(Permission::MEMBERS_READ, mp))
             })
             .map(|(mid, first_name, last_name, age, group_name, _)| HouseholdMemberDto {
                 id: mid,
@@ -700,7 +686,7 @@ pub async fn get_person(
             .into_iter()
             .map(|r| PlacementDto { from: r.valid_from, to: r.valid_to, is_leader: r.is_leader, body: r.into_ref() })
             .collect(),
-        attendance: AttendanceSummary { term: term.to_string(), present: attendance.0, total: attendance.1 },
+        module_tabs,
         permissions,
         is_self,
     }))
@@ -717,10 +703,10 @@ pub async fn reveal_national_id(
 ) -> ApiResult<Json<NationalIdResponse>> {
     let p = &user.0;
     let row = load_row(&state, id).await?.ok_or(ApiError::NotFound)?;
-    if !p.can(Permission::MembersRead, &row.effective_path) {
+    if !p.can(Permission::MEMBERS_READ, &row.effective_path) {
         return Err(ApiError::NotFound);
     }
-    if !p.can(Permission::NationalIdRead, &row.effective_path) {
+    if !p.can(Permission::NATIONAL_ID_READ, &row.effective_path) {
         return Err(ApiError::Forbidden);
     }
     if !p.has_recent_auth() {

@@ -277,7 +277,7 @@ pub async fn get_body(
     user: CurrentUser,
     Path(key): Path<String>,
 ) -> ApiResult<Json<BodyDto>> {
-    let (id, ..) = load_visible_body(&state, &user, &key, Permission::BodyRead).await?;
+    let (id, ..) = load_visible_body(&state, &user, &key, Permission::BODY_READ).await?;
     let b = sqlx::query_as::<_, BodyRow>(
         "SELECT id, kind, name, number, troop_type, min_age, max_age, municipality, meeting_weekday, meeting_start,
                 meeting_duration_min, meeting_location, path::text AS path
@@ -296,7 +296,7 @@ pub async fn get_body(
     .await?
     .into_iter()
     .map(|a| CrumbDto {
-        accessible: user.0.can(Permission::BodyRead, &a.path),
+        accessible: user.0.can(Permission::BODY_READ, &a.path),
         kind_label: kind_label(&a.kind),
         id: a.id,
         kind: a.kind,
@@ -356,7 +356,7 @@ pub async fn get_children(
     user: CurrentUser,
     Path(key): Path<String>,
 ) -> ApiResult<Json<Vec<BodyChildDto>>> {
-    let (id, _, path) = load_visible_body(&state, &user, &key, Permission::BodyRead).await?;
+    let (id, _, path) = load_visible_body(&state, &user, &key, Permission::BODY_READ).await?;
     let scope = group_scope(&state, &path).await?;
     // Antalen räknas en gång för hela delträdet och summeras per barn (första nivån under enheten).
     let mut qb = QueryBuilder::<Postgres>::new("WITH c AS (");
@@ -429,7 +429,7 @@ pub async fn get_descendants(
     Query(q): Query<DescendantsQuery>,
 ) -> ApiResult<Json<OrgNodePage>> {
     let started = Instant::now();
-    let (_, _, root_path) = load_visible_body(&state, &user, &key, Permission::BodyRead).await?;
+    let (_, _, root_path) = load_visible_body(&state, &user, &key, Permission::BODY_READ).await?;
     let scope = group_scope(&state, &root_path).await?;
 
     let kinds = csv_list(q.kind.as_deref());

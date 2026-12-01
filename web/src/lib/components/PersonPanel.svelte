@@ -19,6 +19,7 @@
 		type PersonDetail
 	} from '#lib/api/client.ts';
 	import { bodyHref } from '#lib/bodies.ts';
+	import { personTab } from '#lib/modules/index.ts';
 	import AuditList from './AuditList.svelte';
 
 	let { id, onclose, onopen }: { id: string; onclose: () => void; onopen?: (id: string) => void } = $props();
@@ -28,7 +29,8 @@
 	let revealed = $state<string | null>(null);
 	let revealError = $state<string | null>(null);
 
-	type Tab = 'oversikt' | 'familj' | 'medlemskap' | 'uppdrag' | 'meriter' | 'ovrigt' | 'logg';
+	// Kärnans flikar, och modulernas som `modul:nyckel` (t.ex. `attendance:narvaro`).
+	type Tab = 'oversikt' | 'familj' | 'medlemskap' | 'uppdrag' | 'meriter' | 'ovrigt' | 'logg' | `${string}:${string}`;
 	// Fliken behålls när man bläddrar mellan personer.
 	let tab = $state<Tab>('oversikt');
 
@@ -74,6 +76,10 @@
 			{ key: 'medlemskap' as Tab, label: 'Medlemskap', dot: unpaid },
 			{ key: 'uppdrag' as Tab, label: 'Uppdrag', dot: warn },
 			{ key: 'meriter' as Tab, label: 'Meriter', count: person.merits.length || undefined },
+			// Flikar från modulerna. Servern skickar bara de som är på och som den inloggade får se.
+			...person.module_tabs
+				.filter((t) => personTab(t.module))
+				.map((t) => ({ key: `${t.module}:${t.key}` as Tab, label: t.label })),
 			{ key: 'ovrigt' as Tab, label: 'Inställningar' },
 			...(can('audit_read') ? [{ key: 'logg' as Tab, label: 'Logg' }] : [])
 		];
@@ -207,18 +213,6 @@
 					<p class="pre">{person.presentation}</p>
 				</section>
 			{/if}
-
-			<section>
-				<h3>Närvaro {person.attendance.term}</h3>
-				{#if person.attendance.total > 0}
-					<p>
-						<strong>{person.attendance.present}</strong> av {person.attendance.total} sammankomster
-						({Math.round((person.attendance.present / person.attendance.total) * 100)} %)
-					</p>
-				{:else}
-					<p class="muted">Inga registrerade sammankomster ännu.</p>
-				{/if}
-			</section>
 		{:else if tab === 'familj'}
 			<section>
 				<h3>Anhöriga</h3>
@@ -487,6 +481,14 @@
 				<h3>Vem har sett och ändrat uppgifterna</h3>
 				<AuditList personId={person.id} />
 			</section>
+		{:else if tab.includes(':')}
+			{@const [module, key] = tab.split(':')}
+			{@const load = personTab(module)}
+			{#if load}
+				{#await load() then mod}
+					<mod.default personId={person.id} tab={key} />
+				{/await}
+			{/if}
 		{/if}
 
 		<p class="muted small audit">👁 Den här visningen har registrerats i revisionsloggen.</p>

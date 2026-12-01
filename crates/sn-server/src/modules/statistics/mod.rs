@@ -27,8 +27,9 @@ static MANIFEST: Manifest = Manifest {
         label: "Statistik",
         icon: "📊",
         kinds: &["organisation", "region", "district", "group", "troop"],
-        permission: Permission::ReportsRead,
+        permission: Permission::REPORTS_READ,
     }],
+    ..Manifest::EMPTY
 };
 
 #[derive(Debug, OpenApi)]

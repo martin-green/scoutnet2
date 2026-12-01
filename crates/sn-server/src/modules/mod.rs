@@ -7,8 +7,17 @@
 //!
 //! En ny modul: skriv en typ som implementerar [`Module`], lägg den i [`MODULES`] och lägg
 //! modulens sidor i webbappen. Menyval, spärr, aktivering och API-dokumentation följer med.
+//!
+//! Utbyggnadspunkterna i kärnan (docs/06-moduler.md, avsnitt 4.2) som en modul kan använda:
+//! - **Behörigheter** ([`Manifest::permissions`]) med vilka roller som får dem som standard.
+//! - **Flikar i personkortet** ([`Manifest::person_tabs`]). Data hämtas från modulens eget anrop
+//!   `GET /v1/people/{id}/…`, som spärras automatiskt när modulen är av för personens enhet.
+//! - **Händelser** ([`Manifest::subscribes`] och [`Module::handle_event`]) från kärnan och andra
+//!   moduler, via outboxen i [`crate::events`]. Modulen skickar egna med [`crate::events::publish`].
+//! - **Jobb** ([`Manifest::schedules`] och [`Module::run_job`]) i kön i [`crate::jobs`], med
+//!   återförsök. Modulen köar egna jobb med [`crate::jobs::enqueue`].
 
-use std::collections::HashMap;
+use std::{collections::HashMap, future::Future, pin::Pin};
 
 use axum::{
     Extension, Json, Router,
@@ -25,8 +34,10 @@ use uuid::Uuid;
 use crate::{
     AppState,
     auth::CurrentUser,
-    authz::{Permission, Principal},
+    authz::{Permission, PermissionDef, Principal},
     error::{ApiError, ApiResult},
+    events::Event,
+    jobs::Job,
     routes::{audit, bodies::load_visible_body},
 };
 
@@ -61,7 +72,57 @@ pub struct Manifest {
     /// Moduler som måste vara på. Modulen räknas som av annars.
     pub depends_on: &'static [&'static str],
     pub nav: &'static [NavEntry],
+    /// Behörigheter som modulen inför. Nycklarna börjar med modulens id, t.ex. `attendance_read`.
+    pub permissions: &'static [PermissionDef],
+    /// Flikar som modulen lägger till i personkortet.
+    pub person_tabs: &'static [PersonTab],
+    /// Händelser som modulen tar emot i [`Module::handle_event`], t.ex. `placement.changed`.
+    pub subscribes: &'static [&'static str],
+    /// Jobb som körs med jämna mellanrum i [`Module::run_job`].
+    pub schedules: &'static [Schedule],
 }
+
+impl Manifest {
+    /// Ett manifest utan utbyggnadspunkter. Används med `..Manifest::EMPTY`.
+    pub const EMPTY: Self = Self {
+        id: "",
+        name: "",
+        description: "",
+        icon: "",
+        availability: Availability::Planned,
+        default_enabled: false,
+        depends_on: &[],
+        nav: &[],
+        permissions: &[],
+        person_tabs: &[],
+        subscribes: &[],
+        schedules: &[],
+    };
+}
+
+/// En flik i personkortet. Webbappen visar komponenten `web/src/lib/modules/<modul>/PersonTab.svelte`
+/// med `tab` = [`PersonTab::key`], och komponenten hämtar sina data från modulens anrop.
+#[derive(Debug)]
+pub struct PersonTab {
+    pub key: &'static str,
+    pub label: &'static str,
+    /// Behörighet som krävs på personens enhet.
+    pub permission: Permission,
+    /// Personen själv ser fliken (på Min profil och i sitt eget personkort).
+    pub visible_to_self: bool,
+}
+
+/// Ett jobb som körs med jämna mellanrum. Körs bara på en instans åt gången.
+#[derive(Debug)]
+pub struct Schedule {
+    /// Jobbets namn, skickas till [`Module::run_job`].
+    pub name: &'static str,
+    pub description: &'static str,
+    pub every: std::time::Duration,
+}
+
+/// Svaret från en moduls asynkrona krok.
+pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// Ett menyval som modulen lägger till för en enhet.
 #[derive(Debug)]
@@ -79,11 +140,29 @@ pub struct NavEntry {
 /// En inbyggd modul.
 pub trait Module: Sync {
     fn manifest(&self) -> &'static Manifest;
-    /// Modulens API-anrop. Anrop under `/v1/bodies/{id}/…` spärras automatiskt när modulen är av
-    /// för enheten. Andra anrop (t.ex. `/v1/meetings/{id}`) kontrollerar själva med [`require`].
+    /// Modulens API-anrop. Anrop under `/v1/bodies/{id}/…` och `/v1/people/{id}/…` spärras
+    /// automatiskt när modulen är av för enheten eller personens enhet. Andra anrop
+    /// (t.ex. `/v1/meetings/{id}`) kontrollerar själva med [`require`].
     fn router(&self) -> Router<AppState>;
     /// Modulens del av OpenAPI-specifikationen.
     fn openapi(&self) -> utoipa::openapi::OpenApi;
+
+    /// Tar emot en händelse som modulen prenumererar på ([`Manifest::subscribes`]). Körs i jobbkön
+    /// efter att ändringen har sparats, med återförsök vid fel, så hanteraren ska tåla att köras
+    /// mer än en gång. Händelser för enheter där modulen är av når inte modulen.
+    fn handle_event<'a>(&'a self, _state: &'a AppState, _event: &'a Event) -> BoxFuture<'a, anyhow::Result<()>> {
+        Box::pin(async { Ok(()) })
+    }
+
+    /// Kör ett jobb: ett schemalagt ([`Manifest::schedules`]) eller ett som modulen själv har köat.
+    fn run_job<'a>(&'a self, _state: &'a AppState, job: &'a Job) -> BoxFuture<'a, anyhow::Result<()>> {
+        Box::pin(async move { anyhow::bail!("okänt jobb {}", job.kind) })
+    }
+}
+
+/// En inbyggd modul med id.
+pub fn module(id: &str) -> Option<&'static dyn Module> {
+    MODULES.iter().copied().find(|m| m.manifest().id == id)
 }
 
 /// Inbyggda moduler i menyordning. En modul ska stå efter de moduler den beror på.
@@ -104,6 +183,7 @@ static PLANNED: &[Manifest] = &[
         default_enabled: false,
         depends_on: &[],
         nav: &[],
+        ..Manifest::EMPTY
     },
     Manifest {
         id: "state_grant",
@@ -116,6 +196,7 @@ static PLANNED: &[Manifest] = &[
         default_enabled: false,
         depends_on: &[],
         nav: &[],
+        ..Manifest::EMPTY
     },
     Manifest {
         id: "mailing_lists",
@@ -130,6 +211,7 @@ static PLANNED: &[Manifest] = &[
         default_enabled: false,
         depends_on: &[],
         nav: &[],
+        ..Manifest::EMPTY
     },
     Manifest {
         id: "activities",
@@ -141,6 +223,7 @@ static PLANNED: &[Manifest] = &[
         default_enabled: false,
         depends_on: &[],
         nav: &[],
+        ..Manifest::EMPTY
     },
 ];
 
@@ -328,8 +411,34 @@ async fn body_path(state: &AppState, key: &str) -> ApiResult<Option<String>> {
     Ok(query.fetch_optional(&state.db).await?)
 }
 
-/// Stoppar anrop till en modul som är av för enheten. Den som inte är inloggad eller inte får se
-/// enheten får samma svar som för en enhet som inte finns.
+/// Personens enhet: avdelningen om personen har en, annars kåren.
+pub async fn person_path(db: &sqlx::PgPool, person_id: Uuid) -> ApiResult<Option<String>> {
+    Ok(sqlx::query_scalar("SELECT effective_path::text FROM member_current WHERE id = $1")
+        .bind(person_id)
+        .fetch_optional(db)
+        .await?
+        .flatten())
+}
+
+/// Vad ett spärrat anrop gäller: en enhet eller en person.
+enum Target {
+    Body(String),
+    Person(Uuid),
+}
+
+fn target(matched: &str, uri_path: &str) -> Option<Target> {
+    let key = uri_path.split('/').nth(3)?;
+    if matched.starts_with("/v1/bodies/{id}/") {
+        Some(Target::Body(key.to_owned()))
+    } else if matched.starts_with("/v1/people/{id}/") {
+        key.parse().ok().map(Target::Person)
+    } else {
+        None
+    }
+}
+
+/// Stoppar anrop till en modul som är av för enheten (eller personens enhet). Den som inte är
+/// inloggad eller inte får se enheten får samma svar som för en enhet som inte finns.
 async fn gate(
     State(state): State<AppState>,
     Extension(ModuleId(module)): Extension<ModuleId>,
@@ -337,13 +446,12 @@ async fn gate(
     req: Request,
     next: Next,
 ) -> Response {
-    let key = matched
-        .as_str()
-        .starts_with("/v1/bodies/{id}/")
-        .then(|| req.uri().path().split('/').nth(3).map(str::to_owned))
-        .flatten();
-    let Some(key) = key else { return next.run(req).await };
-    let path = match body_path(&state, &key).await {
+    let Some(target) = target(matched.as_str(), req.uri().path()) else { return next.run(req).await };
+    let (path, person) = match target {
+        Target::Body(key) => (body_path(&state, &key).await, None),
+        Target::Person(id) => (person_path(&state.db, id).await, Some(id)),
+    };
+    let path = match path {
         Ok(Some(path)) => path,
         Ok(None) => return next.run(req).await,
         Err(e) => return e.into_response(),
@@ -353,7 +461,7 @@ async fn gate(
         Ok(false) => {
             let (mut parts, _) = req.into_parts();
             match CurrentUser::from_request_parts(&mut parts, &state).await {
-                Ok(user) if user.0.can(Permission::BodyRead, &path) => {
+                Ok(user) if user.0.can(Permission::BODY_READ, &path) || person == Some(user.0.person_id) => {
                     disabled(&state, module, &path).await.into_response()
                 }
                 Ok(_) => ApiError::NotFound.into_response(),
@@ -364,10 +472,37 @@ async fn gate(
     }
 }
 
+/// En flik i personkortet för den inloggade.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct PersonTabDto {
+    pub module: String,
+    pub key: String,
+    pub label: String,
+}
+
+/// Flikar från de moduler som är på för personens enhet och som den inloggade får se.
+pub async fn person_tabs(
+    state: &AppState,
+    principal: &Principal,
+    path: &str,
+    is_self: bool,
+) -> ApiResult<Vec<PersonTabDto>> {
+    let resolved = resolve(&load_settings(&state.db, path).await?, Uuid::nil());
+    Ok(MODULES
+        .iter()
+        .map(|m| m.manifest())
+        .filter(|m| resolved.get(m.id).is_some_and(|r| r.enabled))
+        .flat_map(|m| m.person_tabs.iter().map(move |t| (m.id, t)))
+        .filter(|(_, t)| (is_self && t.visible_to_self) || principal.can(t.permission, path))
+        .map(|(id, t)| PersonTabDto { module: id.into(), key: t.key.into(), label: t.label.into() })
+        .collect())
+}
+
 /// Modulernas anrop (med spärr) och anropen för att välja moduler.
 pub fn router(state: &AppState) -> Router<AppState> {
     let core = Router::new()
         .route("/v1/modules", get(list_catalog))
+        .route("/v1/permissions", get(list_permissions))
         .route("/v1/bodies/{id}/modules", get(get_body_modules))
         .route("/v1/bodies/{id}/modules/{module}", put(set_module));
     MODULES.iter().fold(core, |r, m| {
@@ -381,7 +516,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
 
 #[derive(Debug, OpenApi)]
 #[openapi(
-    paths(list_catalog, get_body_modules, set_module),
+    paths(list_catalog, list_permissions, get_body_modules, set_module),
     tags((name = "modules", description = "Modulkatalog och val av moduler per förbund, distrikt och kår"))
 )]
 struct ModulesApi;
@@ -402,6 +537,55 @@ pub struct ModuleNav {
     pub permission: Permission,
 }
 
+/// En behörighet i katalogen.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct PermissionInfo {
+    pub key: Permission,
+    pub label: String,
+    pub description: String,
+    /// Modulen som inför behörigheten. Saknas för kärnans.
+    pub module: Option<String>,
+    /// Roller som har behörigheten (nyckel och namn).
+    pub roles: Vec<RoleRef>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct RoleRef {
+    pub key: String,
+    pub label: String,
+}
+
+fn permission_info(d: &PermissionDef, module: Option<&str>) -> PermissionInfo {
+    PermissionInfo {
+        key: d.permission,
+        label: d.label.into(),
+        description: d.description.into(),
+        module: module.map(Into::into),
+        roles: crate::authz::ROLE_DEFS
+            .iter()
+            .filter(|r| crate::authz::role_permissions(r.key).is_some_and(|p| p.contains(&d.permission)))
+            .map(|r| RoleRef { key: r.key.into(), label: r.label.into() })
+            .collect(),
+    }
+}
+
+/// Alla behörigheter, kärnans och modulernas, med vilka roller som har dem.
+#[utoipa::path(get, path = "/v1/permissions", tag = "modules",
+    responses((status = 200, body = [PermissionInfo]), (status = 401, body = crate::error::Problem)))]
+pub async fn list_permissions(_user: CurrentUser) -> Json<Vec<PermissionInfo>> {
+    let core = crate::authz::CORE_PERMISSIONS.iter().map(|d| permission_info(d, None));
+    let modules =
+        MODULES.iter().flat_map(|m| m.manifest().permissions.iter().map(|d| permission_info(d, Some(m.manifest().id))));
+    Json(core.chain(modules).collect())
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ScheduleInfo {
+    pub name: String,
+    pub description: String,
+    pub every_seconds: u64,
+}
+
 #[derive(Debug, Serialize, ToSchema)]
 pub struct ModuleInfo {
     pub id: String,
@@ -412,11 +596,31 @@ pub struct ModuleInfo {
     pub default_enabled: bool,
     pub depends_on: Vec<String>,
     pub nav: Vec<ModuleNav>,
+    /// Behörigheter som modulen inför.
+    pub permissions: Vec<PermissionInfo>,
+    /// Flikar i personkortet.
+    pub person_tabs: Vec<String>,
+    /// Händelser som modulen tar emot.
+    pub subscribes: Vec<String>,
+    /// Jobb som körs med jämna mellanrum.
+    pub schedules: Vec<ScheduleInfo>,
 }
 
 impl From<&Manifest> for ModuleInfo {
     fn from(m: &Manifest) -> Self {
         Self {
+            permissions: m.permissions.iter().map(|d| permission_info(d, Some(m.id))).collect(),
+            person_tabs: m.person_tabs.iter().map(|t| t.label.into()).collect(),
+            subscribes: m.subscribes.iter().map(|e| (*e).into()).collect(),
+            schedules: m
+                .schedules
+                .iter()
+                .map(|s| ScheduleInfo {
+                    name: s.name.into(),
+                    description: s.description.into(),
+                    every_seconds: s.every.as_secs(),
+                })
+                .collect(),
             id: m.id.into(),
             name: m.name.into(),
             description: m.description.into(),
@@ -484,7 +688,7 @@ async fn body_modules(
     path: &str,
 ) -> ApiResult<Vec<BodyModule>> {
     let resolved = resolve(&load_settings(&state.db, path).await?, body_id);
-    let manage = is_settable(kind) && user.0.can(Permission::ModulesManage, path);
+    let manage = is_settable(kind) && user.0.can(Permission::MODULES_MANAGE, path);
     Ok(catalog()
         .map(|m| {
             let r = &resolved[m.id];
@@ -527,7 +731,7 @@ pub async fn get_body_modules(
     user: CurrentUser,
     Path(key): Path<String>,
 ) -> ApiResult<Json<Vec<BodyModule>>> {
-    let (id, kind, path) = load_visible_body(&state, &user, &key, Permission::BodyRead).await?;
+    let (id, kind, path) = load_visible_body(&state, &user, &key, Permission::BODY_READ).await?;
     Ok(Json(body_modules(&state, &user, id, &kind, &path).await?))
 }
 
@@ -556,8 +760,8 @@ pub async fn set_module(
     Path((key, module)): Path<(String, String)>,
     Json(req): Json<SetModule>,
 ) -> ApiResult<Json<Vec<BodyModule>>> {
-    let (body_id, kind, path) = load_visible_body(&state, &user, &key, Permission::BodyRead).await?;
-    if !user.0.can(Permission::ModulesManage, &path) {
+    let (body_id, kind, path) = load_visible_body(&state, &user, &key, Permission::BODY_READ).await?;
+    if !user.0.can(Permission::MODULES_MANAGE, &path) {
         return Err(ApiError::Forbidden);
     }
     if !is_settable(&kind) {

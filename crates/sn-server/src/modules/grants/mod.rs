@@ -24,8 +24,9 @@ static MANIFEST: Manifest = Manifest {
         label: "Bidrag",
         icon: "📄",
         kinds: &["group", "troop"],
-        permission: Permission::ReportsRead,
+        permission: Permission::REPORTS_READ,
     }],
+    ..Manifest::EMPTY
 };
 
 #[derive(Debug, OpenApi)]

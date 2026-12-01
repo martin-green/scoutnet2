@@ -1,8 +1,10 @@
 # Moduler i Scoutnet 2
 
-> Version 0.2, 2026-10-18. Förslag till arkitektur, med en fungerande grund i prototypen.
+> Version 0.3, 2026-12-01. Förslag till arkitektur, med en fungerande grund i prototypen.
 > Hör ihop med [planen](./02-plan.md) (avsnitt 4 och bilaga A) och [prototypen](./03-prototyp.md).
-> Planer för enskilda moduler: [Fakturering](./moduler/fakturering.md), [Statsbidrag](./moduler/statsbidrag.md) och [E-postlistor](./moduler/epostlistor.md).
+> Planer för enskilda moduler: [Fakturering](./moduler/fakturering.md), [Statsbidrag](./moduler/statsbidrag.md), [E-postlistor](./moduler/epostlistor.md) och [Märken och programmet](./moduler/marken.md).
+>
+> **Ändringar i 0.3:** fem utbyggnadspunkter i kärnan finns nu i prototypen (avsnitt 4.2): behörigheter som modulerna deklarerar, flikar i personkortet, kort på översikten, händelser via en transaktionell outbox och en jobbkö med schemalagda jobb. Modulen Integrationer har webhooks som första mottagare av händelserna (avsnitt 7).
 
 ## Sammanfattning
 
@@ -155,22 +157,34 @@ pub struct Manifest {
     pub availability: Availability,    // Available eller Planned
     pub default_enabled: bool,
     pub depends_on: &'static [&'static str],
-    pub nav: &'static [NavEntry],      // menyval: sökväg, enhetstyper, behörighet
+    pub nav: &'static [NavEntry],               // menyval: sökväg, enhetstyper, behörighet
+    pub permissions: &'static [PermissionDef],  // egna behörigheter med standardroller
+    pub person_tabs: &'static [PersonTab],      // flikar i personkortet
+    pub subscribes: &'static [&'static str],    // händelser in, t.ex. "placement.changed" eller "member.*"
+    pub schedules: &'static [Schedule],         // jobb med jämna mellanrum
 }
 
 pub trait Module: Sync {
     fn manifest(&self) -> &'static Manifest;
     fn router(&self) -> Router<AppState>;              // modulens API-anrop
     fn openapi(&self) -> utoipa::openapi::OpenApi;     // modulens del av API-dokumentationen
+    fn handle_event(&self, state, event) -> BoxFuture<anyhow::Result<()>>;  // standard: gör inget
+    fn run_job(&self, state, job) -> BoxFuture<anyhow::Result<()>>;         // schemalagda och egna jobb
 }
 
 pub static MODULES: &[&dyn Module] =
     &[&attendance::Attendance, &grants::Grants, &statistics::Statistics, &integrations::Integrations];
 ```
 
+Ett manifest som inte använder alla utbyggnadspunkter avslutas med `..Manifest::EMPTY`.
+
 Kärnan gör resten automatiskt:
-- Modulens anrop under `/v1/bodies/{id}/…` **spärras** när modulen är av för enheten (404 med felkoden `module_disabled`).
+- Modulens anrop under `/v1/bodies/{id}/…` och `/v1/people/{id}/…` **spärras** när modulen är av för enheten eller personens enhet (404 med felkoden `module_disabled`).
 - **Menyn** byggs av manifesten, utifrån vilka moduler som är på och vad användaren får se.
+- **Behörigheterna** läggs till i rollerna, och katalogen `GET /v1/permissions` visar alla behörigheter med namn, modul och roller.
+- **Personkortet** får modulernas flikar (`module_tabs`) när modulen är på för personens enhet och den inloggade har behörigheten, eller är personen själv.
+- **Händelser** som modulen prenumererar på lämnas över i jobbkön, med återförsök. Händelser för en enhet där modulen är av hoppas över.
+- **Schemalagda jobb** köas av kärnan, och bara en instans kör varje körning.
 - **OpenAPI** slås ihop, med en tagg per modul.
 - **Beroenden** kontrolleras både när en modul slås på eller av och vid varje anrop.
 
@@ -183,33 +197,36 @@ Koden finns i [crates/sn-server/src/modules/](../crates/sn-server/src/modules/mo
 | API och OpenAPI | `router()`, `openapi()` | `/v1/bodies/{id}/statistics` | ✅ |
 | Menyval | `NavEntry` med enhetstyper och behörighet | Närvaro för kår och avdelning | ✅ |
 | Spärr och beroenden | `depends_on`, automatisk spärr | Bidrag kräver Närvaro | ✅ |
-| Kolumner och filter i medlemslistan | Fält med SQL-uttryck, dataklass och behörighet | Närvaro %, Avgift | Delvis: kolumnen Närvaro döljs när modulen är av |
-| Flikar i personkortet | Komponent och data per person | Närvaro, Fakturor, Anmälningar | Nej |
-| Kort på översikten | Komponent med "att göra" | "Registrera närvaro", "12 obetalda fakturor" | Delvis: Närvarokortet följer modulen |
-| Behörigheter och rollmallar | Egna behörigheter och vilka roller som får dem som standard | `billing.manage` till kassören | Nej (kärnans behörigheter används) |
-| Händelser | Prenumerationer på kärnans händelser och egna händelser | E-postlistor uppdateras när någon byter avdelning | Nej |
-| Schemalagda jobb | Jobb i kön, med pausning när modulen är av | Påminnelser om obetalda fakturor | Nej |
+| Kolumner och filter i medlemslistan | Fält med SQL-uttryck, dataklass och behörighet | Närvaro %, Avgift | Delvis: kolumnen Närvaro döljs när modulen är av, men SQL:en ligger kvar i kärnan |
+| Flikar i personkortet | `PersonTab` i manifestet, ett eget anrop `GET /v1/people/{id}/…` och komponenten `web/src/lib/modules/<id>/PersonTab.svelte` | Närvaro, Fakturor, Anmälningar, Märken | ✅ Närvaro (även på Min profil) |
+| Kort på översikten | Komponenten `web/src/lib/modules/<id>/BodyCard.svelte` | "Registrera närvaro", "12 obetalda fakturor" | ✅ Närvaro |
+| Behörigheter och rollmallar | `PermissionDef` i manifestet: nyckel, namn, beskrivning och standardroller | `billing_manage` till kassören | ✅ `attendance_read` och `attendance_write` ägs av Närvaro |
+| Händelser | `subscribes` och `handle_event`. Egna händelser med `events::publish` i samma transaktion som ändringen. | E-postlistor uppdateras när någon byter avdelning | ✅ Outbox och utdelning. Integrationer skickar webhooks. |
+| Schemalagda jobb | `schedules` och `run_job`. Egna jobb med `jobs::enqueue`. | Påminnelser om obetalda fakturor | ✅ Integrationer gallrar leveranser varje dygn |
 | Inställningar per enhet | JSON Schema i manifestet | Bidrag: kommun och regeluppsättning | Kolumnen `settings` finns |
 | Databas | Eget schema och egna migreringar | `billing.invoice` | Nej (sqlx 0.9 stöder egen migreringstabell och schema per modul) |
 | GDPR | Export av en persons data, gallring, radering | Fakturor sparas i 7 år (bokföringslagen) | Nej |
 | Drift | Hälsokontroll och mätvärden per modul | Kölängd för utskick | Nej |
 
-Kontraktet i målbilden blir ungefär:
+Det som återstår i kontraktet för målbilden:
 
 ```rust
 pub trait Module: Send + Sync {
-    fn manifest(&self) -> &'static Manifest;
+    // … som i 4.1, och dessutom:
     fn migrations(&self) -> Option<sqlx::migrate::Migrator> { None }   // eget schema och egen tabell
-    fn router(&self) -> Router<AppState>;
-    fn openapi(&self) -> utoipa::openapi::OpenApi;
-    fn permissions(&self) -> &'static [PermissionDef] { &[] }         // med rollmallar
     fn member_fields(&self) -> &'static [ListField] { &[] }           // kolumner och filter
-    fn handlers(&self) -> &'static [EventHandler] { &[] }             // händelser in
-    fn jobs(&self) -> &'static [JobDef] { &[] }
     fn settings_schema(&self) -> Option<&'static str> { None }        // JSON Schema
     fn gdpr(&self) -> Option<&'static dyn GdprHooks> { None }         // export, gallring, radering
 }
 ```
+
+### 4.3 Hur utbyggnadspunkterna fungerar i prototypen
+
+**Behörigheter.** `Permission` är en nyckel (`members_read`, `attendance_write`), inte en uppräkning i kärnan. Kärnans behörigheter är konstanter i [authz.rs](../crates/sn-server/src/authz.rs). En modul deklarerar sina i manifestet med vilka roller som får dem som standard, och kärnan bygger rollernas behörigheter av båda en gång vid start. Ett enhetstest kontrollerar att varje nyckel är unik, att modulens nycklar börjar med modulens id och att rollerna finns. I OpenAPI är en behörighet en sträng med alla kända nycklar som tillåtna värden, så webbappens typ blir lika noggrann som förut.
+
+**Flikar och kort.** Servern bestämmer vilka flikar som visas: `PersonDetail.module_tabs`. Webbappen hittar komponenterna med `import.meta.glob` i [web/src/lib/modules/](../web/src/lib/modules/index.ts) och laddar dem först när de visas. Kärnans sidor (personkortet, Min profil och översikten) nämner ingen modul vid namn.
+
+**Händelser och jobb.** Se avsnitt 7. Tabellerna finns i [migration 0011](../crates/sn-server/migrations/0011_events_jobs.sql) och koden i [events.rs](../crates/sn-server/src/events.rs) och [jobs.rs](../crates/sn-server/src/jobs.rs).
 
 ## 5. Aktivering per enhet
 
@@ -227,7 +244,7 @@ Det här händer när en modul stängs av:
 - integrationer som använder modulen slutar fungera
 - **data finns kvar**, så att modulen kan slås på igen
 
-I målbilden pausas också modulens jobb och händelser, och data gallras enligt modulens regler om den varit av länge.
+Händelser för en enhet där modulen är av når inte modulen (jobbet markeras `skipped`). I målbilden gallras också data enligt modulens regler om den varit av länge.
 
 Exempel:
 
@@ -257,18 +274,24 @@ I prototypen ligger tabellerna kvar i kärnans schema och migreringar. Flytten g
 
 ## 7. Händelser mellan moduler
 
-Kärnan skriver händelser i en **outbox-tabell i samma transaktion** som ändringen. En utskickare levererar dem till modulernas hanterare i samma program och via webhooks till externa appar. Leveransen sker minst en gång, så hanterarna måste tåla dubbletter (idempotens).
+Kärnan skriver händelser i en **outbox-tabell i samma transaktion** som ändringen. I samma transaktion köas ett jobb per modul som prenumererar. Jobbkön lämnar sedan över händelsen till modulens hanterare, och modulen Integrationer skickar den vidare som webhook till externa system. Leveransen sker minst en gång, så hanterarna måste tåla dubbletter (idempotens).
 
-| Händelse | Skickas när | Används av |
-|---|---|---|
-| `member.joined` | Någon blir medlem eller tas in från väntelistan | Fakturering (terminsavgift), E-postlistor, appar |
-| `member.left` | Medlemskap avslutas | Fakturering (makulera ej förfallna), E-postlistor (ta bort) |
-| `placement.changed` | Byte av avdelning eller patrull | E-postlistor, Närvaro (deltagarlista) |
-| `role.assigned` / `role.ended` | Funktionärsroll ändras | E-postlistor ("alla ledare"), registerutdrag |
-| `person.contact_changed` | E-post eller telefon ändras | E-postlistor, appar |
-| `person.erased` | En person raderas (GDPR) | Alla moduler |
-| `meeting.held` | Ett möte med närvaro är rapporterat | Bidrag, Statistik |
-| `invoice.paid` | En faktura är betald | Aktiviteter (bekräfta anmälan) |
+Jobbkön ligger i PostgreSQL (`FOR UPDATE SKIP LOCKED`), så flera instanser kan dela på den utan något extra system. `NOTIFY` väcker kön när en transaktion sparas, så en händelse når modulen inom några millisekunder. Ett jobb som misslyckas försöks igen efter 5 s, 10 s, 20 s och så vidare, högst 8 gånger. Ett jobb vars instans dör tas av en annan instans när låset går ut. Klara jobb gallras efter en vecka och händelser efter 90 dagar.
+
+En händelse innehåller id:n och namn på det som ändrats, aldrig personuppgifter. Mottagaren hämtar uppgifterna med sina egna behörigheter. Modulernas egna händelser börjar med modulens id.
+
+| Händelse | Skickas när | Används av | Prototypen |
+|---|---|---|---|
+| `member.joined` | Någon blir medlem eller tas in från väntelistan | Fakturering (terminsavgift), E-postlistor, appar | ✅ Massåtgärden *Ta in* |
+| `member.left` | Medlemskap avslutas | Fakturering (makulera ej förfallna), E-postlistor (ta bort) | Nej (avslut finns inte ännu) |
+| `placement.changed` | Byte av avdelning eller patrull | E-postlistor, Närvaro (deltagarlista) | ✅ Massåtgärderna *Flytta* och *Ta in* |
+| `role.assigned` / `role.ended` | Funktionärsroll ändras | E-postlistor ("alla ledare"), registerutdrag | Nej |
+| `person.contact_changed` | E-post eller telefon ändras | E-postlistor, appar | Nej |
+| `person.erased` | En person raderas (GDPR) | Alla moduler | Nej |
+| `attendance.recorded` | Närvaron för ett möte är registrerad eller ändrad (Närvaros egen händelse) | Bidrag, Statistik, Märken (avprickning av programsteg) | ✅ |
+| `invoice.paid` | En faktura är betald | Aktiviteter (bekräfta anmälan) | Nej |
+
+**Webhooks (modulen Integrationer).** Kåren lägger till en mottagare med adress och val av händelser under *Integrationer*. Modulen prenumererar på händelserna och köar en leverans per mottagare och händelse. Varje leverans är ett jobb med återförsök. Anropen följer [Standard Webhooks](https://www.standardwebhooks.com): rubrikerna `webhook-id`, `webhook-timestamp` och `webhook-signature` med HMAC-SHA256. Skyddet mot SSRF godtar bara `https` till publika adresser, följer inga omdirigeringar och ansluter till den adress som kontrollerades. *Skicka test* skickar `integrations.ping` genom hela kedjan. Leveransloggen visar status, svarskod och tid, och gallras efter 30 dagar.
 
 Exempel: en ny medlem tas in från väntelistan.
 
@@ -290,7 +313,7 @@ sequenceDiagram
 
 ## 8. Behörighet och dataskydd
 
-- **Modulerna deklarerar sina behörigheter** (t.ex. `billing.read`, `billing.manage`) och vilka roller som får dem som standard. Kärnan avgör behörigheten, i målbilden med Cedar (planen 7.3). Modulerna frågar bara kärnan.
+- **Modulerna deklarerar sina behörigheter** (t.ex. `billing_read`, `billing_manage`) och vilka roller som får dem som standard. Det finns i prototypen (avsnitt 4.3). Kärnan avgör behörigheten, i målbilden med Cedar (planen 7.3). Modulerna frågar bara kärnan.
 - **Fält klassas** (grund, kontakt, personlig, känslig, ekonomi). Maskning, export och loggning blir då lika i alla moduler. En kolumn som en modul lägger till i medlemslistan maskas på samma sätt som kärnans.
 - **En modul ser aldrig mer än användaren.** En app eller nyckel får aldrig mer än den som godkände den. Det är redan implementerat för API-nycklar.
 - **Läsning av personuppgifter loggas** via kärnans revisionslogg och syns för medlemmen.
@@ -301,7 +324,7 @@ sequenceDiagram
 - **Menyn kommer från servern.** `BodyDto.nav` innehåller de aktiva modulernas menyval som användaren får se. Inget behöver hårdkodas när en modul läggs till.
 - **Avstängda moduler.** En undersida till en modul som är av visar en förklaring med länk till *Moduler*, och anropar inte modulens API.
 - **Sidor per modul.** I prototypen ligger modulernas sidor under `web/src/routes/[kind=kind]/[nr=nr]/<sökväg>/`. I målbilden ligger modulens komponenter i `web/src/modules/<id>/`, och sidorna är tunna. Sidorna laddas först när de används (koddelning per route).
-- **Platser för modulernas komponenter** (personkortets flikar, översiktens kort, kolumner i listan) registreras i en gemensam modulregistrering i webbappen.
+- **Platser för modulernas komponenter** hittas automatiskt i `web/src/lib/modules/<id>/` ([index.ts](../web/src/lib/modules/index.ts)): `PersonTab.svelte` för personkortet och Min profil, och `BodyCard.svelte` för översikten. Modulens egna anrop ligger i samma katalog (`api.ts`). Kolumner i listan återstår.
 - **Enhetlig design.** Modulerna använder samma komponenter (listan, personkortet, kort, dialoger) och samma designsystem. Det är kravet som gör att Scoutnet 2 känns som ett system.
 
 ## 10. Externa appar och integrationer
@@ -317,14 +340,15 @@ sequenceDiagram
 
 | Modul | Innehåll | Kräver | Händelser in → ut | Status |
 |---|---|---|---|---|
-| ✅ **Närvaro** (`attendance`) | Terminsplanering, närvaro i mobilen, kalender (iCal) | – | `placement.changed` → `meeting.held` | Modul i prototypen |
-| 📄 **Bidrag** (`grants`) | Kommunala aktivitetsbidrag: kommunens regler som data, kontroll per sammankomst, DAK-export. Senare även lägerbidrag. | Närvaro | `meeting.held` → – | Modul i prototypen |
-| 🏛️ **Statsbidrag** (`state_grant`) | Statsbidrag från MUCF via Scouterna: medlemsföreningar på kår-, avdelnings- eller patrullnivå, ögonblicksbild 31/12, årsmöten i mobilen, förifylld ansökan, godkännande med ScoutID, revision och utbetalning | – (använder Närvaro, Fakturering och E-postlistor om de är på) | `placement.changed`, `membership.confirmed`, `meeting.held` → `state_grant.*` | Planerad, [plan](./moduler/statsbidrag.md) |
+| ✅ **Närvaro** (`attendance`) | Terminsplanering, närvaro i mobilen, kalender (iCal), fliken Närvaro i personkortet | – | – → `attendance.recorded` | Modul i prototypen |
+| 📄 **Bidrag** (`grants`) | Kommunala aktivitetsbidrag: kommunens regler som data, kontroll per sammankomst, DAK-export. Senare även lägerbidrag. | Närvaro | `attendance.recorded` → – | Modul i prototypen |
+| 🏛️ **Statsbidrag** (`state_grant`) | Statsbidrag från MUCF via Scouterna: medlemsföreningar på kår-, avdelnings- eller patrullnivå, ögonblicksbild 31/12, årsmöten i mobilen, förifylld ansökan, godkännande med ScoutID, revision och utbetalning | – (använder Närvaro, Fakturering och E-postlistor om de är på) | `placement.changed`, `membership.confirmed`, `attendance.recorded` → `state_grant.*` | Planerad, [plan](./moduler/statsbidrag.md) |
 | 📊 **Statistik** (`statistics`) | Medlemsutveckling, ålder och kön, scouter per ledare, närvaro per gren, väntelista | – (använder Närvaro om den är på) | – | **Ny modul** i prototypen |
-| 🔌 **Integrationer** (`integrations`) | API-nycklar per kår, Scoutnet-kompatibelt API | – | – → webhooks | Modul i prototypen |
+| 🔌 **Integrationer** (`integrations`) | API-nycklar per kår, Scoutnet-kompatibelt API, webhooks med signerade händelser | – | `member.*`, `placement.changed`, `attendance.recorded` → webhooks | Modul i prototypen |
 | 💳 **Fakturering** (`billing`) | Kansliets terminsfakturering i omgångar med brytdatum, påminnelser, returpost som skannas in, betalningar från Bankgiro, Swish och Fritidskortet (hela eller delar av avgiften) till rätt person, återbetalning till rätt källa, avräkning till kår och distrikt, SIE4. Tar över avgiftsfälten från kärnan. | – | `member.joined`, `member.left`, `person.address_changed` → `invoice.*`, `membership.confirmed` | Planerad, [plan](./moduler/fakturering.md) |
 | ✉️ **E-postlistor** (`mailing_lists`) | Standardlistor per avdelning, listor från medlemslistans filter med vårdnadshavare som målgrupp, adresser som går att komma ihåg (`ledare@<kår>.lists.scouterna.se`) med kontroll av avsändaren, utskick med formatering och bilagor, arkiv för föräldrar, studsar, synk till Google Workspace och M365 | – (använder Närvaro om den är på) | `member.*`, `placement.changed`, `role.*`, `person.contact_changed`, `guardian.changed` → `list.*`, `email.bounced` | Planerad, [plan](./moduler/epostlistor.md) |
 | 🏕️ **Aktiviteter** (`activities`) | Arrangemang och läger: listan med Mina, För dig och Alla, anmälan, formulär, program med pass och kurser, avanmälan med avbokningsregler, deltagarlistor, specialkost, incheckning | – (använder Fakturering och Närvaro om de är på) | `invoice.paid` → `registration.*` | Planerad (planen 9.6 och fas 5) |
+| 🧭 **Märken och programmet** (`program`) | Programmets märken och progression som data, med kartor där scouten flyttar sin pjäs. Möten taggas med programsteg och närvaron prickar av. Ledaren godkänner. Scouten och vårdnadshavare ser kartan på Min profil. | – (använder Närvaro om den är på) | `attendance.recorded`, `placement.changed` → `program.step_completed`, `program.badge_earned` | Planerad, [plan](./moduler/marken.md) |
 
 "Använder X om den är på" är ett **valfritt beroende**. Modulen fungerar utan X men får mer funktion med den. Statistik visar till exempel närvaro per gren bara när Närvaro är på. Det är redan implementerat.
 
@@ -347,19 +371,22 @@ Planerna visar också hur modulerna hänger ihop utan att bero hårt på varandr
   - `GET /v1/bodies/{id}/modules` visar läget per enhet.
   - `PUT /v1/bodies/{id}/modules/{module}` med `{enabled, locked}` ändrar valet. `enabled: null` ger tillbaka det ärvda valet.
   - En avstängd modul ger 404 med `module_disabled`.
-- **Rökprovet** prövar katalog, menyval, behörighet, beroenden, spärr (även via mötes-id), låsning, planerade moduler och statistiken. Det har nu 109 kontroller.
+  - `GET /v1/permissions` visar alla behörigheter, kärnans och modulernas, med roller.
+  - `GET /v1/people/{id}/attendance` är Närvaros flik i personkortet.
+  - `GET|POST /v1/bodies/{id}/webhooks`, `DELETE /v1/webhooks/{id}` och `POST /v1/webhooks/{id}/ping` hanterar kårens webhooks.
+- **Rökprovet** prövar katalog, menyval, behörighet, beroenden, spärr (även via mötes-id och person-id), låsning, planerade moduler, statistiken, behörighetskatalogen, fliken i personkortet och webhooks. En mottagare i rökprovet tar emot händelserna och kontrollerar signaturen. Det har nu 121 kontroller.
 
 ### Lägga till en modul
 
 Modulen Statistik byggdes så här. Rust-delen är cirka 400 rader, och modulen har en sida i webbappen.
 
-1. Skapa `crates/sn-server/src/modules/<id>/mod.rs` med manifest (id, namn, beskrivning, beroenden, menyval) och `impl Module`.
+1. Skapa `crates/sn-server/src/modules/<id>/mod.rs` med manifest (id, namn, beskrivning, beroenden, menyval, och vid behov behörigheter, flikar, händelser och schemalagda jobb) och `impl Module`.
 2. Skriv anropen i samma katalog, med `#[utoipa::path]` och en `router()`. Använd `load_visible_body` och behörigheterna för att avgöra vem som får se vad.
 3. Lägg till modulen i `MODULES` i [modules/mod.rs](../crates/sn-server/src/modules/mod.rs), efter de moduler den beror på (ett enhetstest kontrollerar ordningen). Det är den enda raden i befintlig kod som ändras.
-4. Lägg sidan i `web/src/routes/[kind=kind]/[nr=nr]/<sökväg>/+page.svelte`, och kör `npm run api:types` för typerna.
+4. Lägg sidan i `web/src/routes/[kind=kind]/[nr=nr]/<sökväg>/+page.svelte` och eventuella `PersonTab.svelte` och `BodyCard.svelte` i `web/src/lib/modules/<id>/`. Kör `npm run api:types` för typerna.
 5. Lägg till kontroller i `scripts/smoke.py`.
 
-Menyval, brödsmulor, spärr, aktivering per enhet, beroenden och API-dokumentation följer med automatiskt.
+Menyval, brödsmulor, spärr, aktivering per enhet, beroenden, behörigheter i rollerna, flikar, kort, händelser, jobb och API-dokumentation följer med automatiskt.
 
 ## 13. Vägen framåt
 
@@ -368,23 +395,25 @@ Menyval, brödsmulor, spärr, aktivering per enhet, beroenden och API-dokumentat
    - aktivering per enhet med arv, låsning och beroenden
    - spärr, meny och brödsmulor från modulerna
    - fyra moduler, varav Statistik är ny
+   - utbyggnadspunkterna behörigheter, flikar i personkortet, kort på översikten, händelser (outbox) och jobb, med webhooks i Integrationer som första mottagare
 2. **Fas 1 (fundament): kärnans SDK.** Utbyggnadspunkterna nedan gör att planerade moduler kan byggas utan att kärnan görs om. Varje punkt byggs en gång och används av flera moduler.
 
-   | Utbyggnadspunkt i kärnan | Behövs av |
-   |---|---|
-   | SDK-crate (`sn-core`) och en crate per modul, med registrering utan kärnändring | Alla |
-   | Behörigheter som moduler deklarerar, med standardroller och tidsbegränsade tilldelningar | Fakturering, Statsbidrag, E-postlistor |
-   | Eget schema och egna migreringar per modul | Alla |
-   | Outbox (händelser), jobb och inkommande webhooks med signaturkontroll | Fakturering (BgMax, Swish), E-postlistor (studsar, inkommande), Statsbidrag (ögonblicksbild) |
-   | Kontaktuppgifters status: felaktig adress, studsande och bekräftad e-post | Fakturering (returpost), E-postlistor (studsar, kontroll av avsändaren) |
-   | Kortnamn per enhet, unikt i landet och med reserverade gamla namn | E-postlistor (listadresser) |
-   | Bekräftat medlemskap per termin (`membership_term`) | Fakturering (skriver), Statsbidrag och Statistik (läser) |
-   | Filterspråket som tjänst ("vilka matchar den här vyn?") | E-postlistor, Fakturering (urval), Statsbidrag |
-   | Kolumner, filter, flikar och kort från moduler | Alla |
-   | Arkiv per enhet och underskrift med ScoutID (step-up, hash av dokumentet) | Statsbidrag (protokoll), Fakturering (PDF), E-postlistor (bilagor) |
-   | Webbsidor som hittas automatiskt i `modules/<id>/web` | Alla |
+   | Utbyggnadspunkt i kärnan | Behövs av | Prototypen |
+   |---|---|---|
+   | SDK-crate (`sn-core`) och en crate per modul, med registrering utan kärnändring | Alla | |
+   | Behörigheter som moduler deklarerar, med standardroller och tidsbegränsade tilldelningar | Fakturering, Statsbidrag, E-postlistor, Märken | ✅ (tidsbegränsning finns redan på rolltilldelningar) |
+   | Eget schema och egna migreringar per modul | Alla | |
+   | Outbox (händelser), jobb och inkommande webhooks med signaturkontroll | Fakturering (BgMax, Swish), E-postlistor (studsar, inkommande), Statsbidrag (ögonblicksbild), Märken | ✅ outbox, jobb och utgående webhooks. Inkommande återstår. |
+   | Kontaktuppgifters status: felaktig adress, studsande och bekräftad e-post | Fakturering (returpost), E-postlistor (studsar, kontroll av avsändaren) | |
+   | Kortnamn per enhet, unikt i landet och med reserverade gamla namn | E-postlistor (listadresser) | |
+   | Bekräftat medlemskap per termin (`membership_term`) | Fakturering (skriver), Statsbidrag och Statistik (läser) | |
+   | Filterspråket som tjänst ("vilka matchar den här vyn?") | E-postlistor, Fakturering (urval), Statsbidrag | |
+   | Kolumner, filter, flikar och kort från moduler | Alla | ✅ flikar och kort. Kolumner och filter återstår. |
+   | Arkiv per enhet och underskrift med ScoutID (step-up, hash av dokumentet) | Statsbidrag (protokoll), Fakturering (PDF), E-postlistor (bilagor) | |
+   | Filer och bilder per modul (lagring med storleksgräns, typkontroll och virussökning) | Märken (kartor och märkesbilder), E-postlistor (bilagor), Statsbidrag (protokoll) | |
+   | Webbsidor som hittas automatiskt i `modules/<id>/web` | Alla | Delvis: komponenter i `web/src/lib/modules/<id>/`, sidorna ligger kvar under `routes` |
 
-3. **Fas 2–5:** bygg modulerna i planens ordning: Närvaro och Bidrag, E-postlistor, Fakturering och Statsbidrag, Aktiviteter. Varje modul piloteras i några kårer genom att slås på bara där.
+3. **Fas 2–5:** bygg modulerna i planens ordning: Närvaro och Bidrag (med Märken, eftersom Skojjts märken ska ersättas i fas 2), E-postlistor, Fakturering och Statsbidrag, Aktiviteter. Varje modul piloteras i några kårer genom att slås på bara där.
    - Varje plan har en **etapp 0**: en demo i prototypen på ungefär en vecka, som kan byggas i dag ovanpå prototypens kärna.
    - Etapperna därefter kräver utbyggnadspunkterna ovan.
 4. **Externa appar:** appregister och webhooks när OAuth-scopes finns i ScoutID (planen 6.2–6.3).

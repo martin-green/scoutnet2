@@ -32,6 +32,8 @@ fn test_app() -> Router {
         session_hours: 12,
         public_url: "http://127.0.0.1:0".into(),
         oidc: None,
+        worker: false,
+        webhook_allow_loopback: false,
     };
     app(&AppState::new(db, config).expect("appstate"))
 }

@@ -433,6 +433,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/bodies/{id}/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kårens mottagare och de senaste leveranserna. Kräver `members_manage`. */
+        get: operations["list_webhooks"];
+        put?: never;
+        /** Lägger till en mottagare. Adressen kontrolleras direkt (https, inte interna nät). */
+        post: operations["create_webhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me": {
         parameters: {
             query?: never;
@@ -520,6 +538,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/people/{id}/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Personens möten under terminen: i de avdelningar där personen var placerad vid mötet, och
+         *     möten där närvaron är registrerad för personen. Andra än personen själv ser bara möten i
+         *     avdelningar där de har behörigheten `attendance_read`.
+         */
+        get: operations["person_attendance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/people/{id}/audit": {
         parameters: {
             query?: never;
@@ -554,6 +593,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Alla behörigheter, kärnans och modulernas, med vilka roller som har dem. */
+        get: operations["list_permissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/views/{id}": {
         parameters: {
             query?: never;
@@ -566,6 +622,40 @@ export interface paths {
         post?: never;
         /** Tar bort en egen vy. Delade vyer kan även tas bort av den som får hantera medlemmar i enheten. */
         delete: operations["delete_view"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Tar bort en mottagare. Leveranser som inte har gått iväg avbryts. */
+        delete: operations["revoke_webhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/{id}/ping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Skickar en testhändelse (`integrations.ping`) till mottagaren, genom hela kedjan: outbox, kö och anrop. */
+        post: operations["ping_webhook"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -650,13 +740,6 @@ export interface components {
             recorded: number;
             /** @description En status per möte i `meetings` (samma ordning): `present`, `absent`, `excused` eller `null`. */
             statuses: (string | null)[];
-        };
-        AttendanceSummary: {
-            /** Format: int64 */
-            present: number;
-            term: string;
-            /** Format: int64 */
-            total: number;
         };
         AttendanceUpdate: {
             /** @description Hela närvaron för mötet. Personer som inte finns med tas bort (idempotent helhetsuppdatering). */
@@ -897,6 +980,13 @@ export interface components {
             /** @description Dela med alla som ser listan i enheten. */
             shared?: boolean;
         };
+        CreateWebhook: {
+            description?: string;
+            /** @description Händelser som ska skickas. Tom lista: alla. */
+            events?: string[];
+            /** @description `https://…`. Får inte peka på interna nät. */
+            url: string;
+        };
         CreatedApiKey: {
             endpoint: string;
             info: components["schemas"]["ApiKeyInfo"];
@@ -904,6 +994,11 @@ export interface components {
             key: string;
             /** @description Användarnamn vid Basic-autentisering (kårens nummer, som i Scoutnet). */
             username: string;
+        };
+        CreatedWebhook: {
+            info: components["schemas"]["WebhookInfo"];
+            /** @description Nyckeln som anropen signeras med (`whsec_…`). Visas bara nu. */
+            secret: string;
         };
         /** @description En överliggande enhet i brödsmulorna. */
         CrumbDto: {
@@ -1225,6 +1320,14 @@ export interface components {
             id: string;
             name: string;
             nav: components["schemas"]["ModuleNav"][];
+            /** @description Behörigheter som modulen inför. */
+            permissions: components["schemas"]["PermissionInfo"][];
+            /** @description Flikar i personkortet. */
+            person_tabs: string[];
+            /** @description Jobb som körs med jämna mellanrum. */
+            schedules: components["schemas"]["ScheduleInfo"][];
+            /** @description Händelser som modulen tar emot. */
+            subscribes: string[];
         };
         ModuleNav: {
             kinds: string[];
@@ -1290,8 +1393,43 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
-        /** @enum {string} */
-        Permission: "body_read" | "members_read" | "members_contact_read" | "personal_read" | "national_id_read" | "members_manage" | "attendance_read" | "attendance_write" | "reports_read" | "audit_read" | "economy_read" | "modules_manage";
+        /**
+         * @description Behörighet. Kärnans och de inbyggda modulernas, se `GET /v1/permissions`.
+         * @enum {string}
+         */
+        Permission: "body_read" | "members_read" | "members_contact_read" | "personal_read" | "national_id_read" | "members_manage" | "reports_read" | "audit_read" | "economy_read" | "modules_manage" | "attendance_read" | "attendance_write";
+        /** @description En behörighet i katalogen. */
+        PermissionInfo: {
+            description: string;
+            key: components["schemas"]["Permission"];
+            label: string;
+            /** @description Modulen som inför behörigheten. Saknas för kärnans. */
+            module?: string | null;
+            /** @description Roller som har behörigheten (nyckel och namn). */
+            roles: components["schemas"]["RoleRef"][];
+        };
+        PersonAttendance: {
+            meetings: components["schemas"]["PersonMeeting"][];
+            /** Format: int32 */
+            next_term: number;
+            /**
+             * Format: int64
+             * @description Möten där personen var närvarande.
+             */
+            present: number;
+            /**
+             * Format: int32
+             * @description Termins-id för föregående och nästa termin (för bläddring).
+             */
+            previous_term: number;
+            /**
+             * Format: int64
+             * @description Möten där närvaron är registrerad för personen.
+             */
+            recorded: number;
+            /** @description Terminen, t.ex. `HT 2026`. */
+            term: string;
+        };
         /**
          * @description Hela personkortet med alla fält som Scoutnet har. Grupper som den inloggade saknar
          *     behörighet för är `null` (se `docs/04-faltkatalog.md`).
@@ -1301,7 +1439,6 @@ export interface components {
             addresses?: components["schemas"]["AddressDto"][] | null;
             /** Format: int32 */
             age: number;
-            attendance: components["schemas"]["AttendanceSummary"];
             /** Format: date */
             birth_date: string;
             /** @description Vuxen som kan tänka sig att hjälpa till (Scoutnet: `contact_leader_interest`). */
@@ -1334,6 +1471,11 @@ export interface components {
             member_no: number;
             membership: components["schemas"]["MembershipDto"];
             merits: components["schemas"]["MeritDto"][];
+            /**
+             * @description Flikar från moduler som är på för personens enhet och som den inloggade får se.
+             *     Varje flik hämtar sina data från modulens eget anrop (docs/06-moduler.md, avsnitt 4.2).
+             */
+            module_tabs: components["schemas"]["PersonTabDto"][];
             /** @description `ÅÅÅÅMMDD-****`. Kräver `personal_read` och döljs vid skyddad identitet. */
             national_id_masked?: string | null;
             nickname?: string | null;
@@ -1356,6 +1498,27 @@ export interface components {
             roles: components["schemas"]["RoleGrantDto"][];
             sex: string;
             troop?: components["schemas"]["TroopRefDto"] | null;
+        };
+        PersonMeeting: {
+            /** Format: date */
+            date: string;
+            /** Format: uuid */
+            id: string;
+            is_past: boolean;
+            /** @description `meeting`, `hike`, `camp`, `activity`. */
+            kind: string;
+            name: string;
+            /** @description `present`, `absent`, `excused` eller `null` (inte registrerad). */
+            status?: string | null;
+            /** @description Lokal starttid `HH:MM`. */
+            time: string;
+            troop: components["schemas"]["BodyRef"];
+        };
+        /** @description En flik i personkortet för den inloggade. */
+        PersonTabDto: {
+            key: string;
+            label: string;
+            module: string;
         };
         Persona: {
             /** Format: uuid */
@@ -1444,6 +1607,10 @@ export interface components {
              */
             to?: string | null;
         };
+        RoleRef: {
+            key: string;
+            label: string;
+        };
         RosterEntry: {
             /** Format: int32 */
             age: number;
@@ -1472,6 +1639,12 @@ export interface components {
             /** @description Frågan som i adressfältet, t.ex. `troop_type=sparare&sort=-birth_date`. */
             query: string;
             shared: boolean;
+        };
+        ScheduleInfo: {
+            description: string;
+            /** Format: int64 */
+            every_seconds: number;
+            name: string;
         };
         SetModule: {
             /** @description `true` eller `false`. `null` tar bort enhetens eget val, så att valet ärvs igen. */
@@ -1633,6 +1806,46 @@ export interface components {
             /** Format: double */
             median_days?: number | null;
             troop_type?: string | null;
+        };
+        WebhookDelivery: {
+            /** Format: int32 */
+            attempts: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int32 */
+            duration_ms?: number | null;
+            /** Format: uuid */
+            endpoint_id: string;
+            endpoint_url: string;
+            /** @description Händelsetyp, t.ex. `placement.changed`. */
+            event: string;
+            /** Format: date-time */
+            finished_at?: string | null;
+            /** Format: int64 */
+            id: number;
+            last_error?: string | null;
+            /** Format: int32 */
+            response_status?: number | null;
+            /** @description `pending` (skickas eller försöks igen), `delivered`, `failed` (gavs upp) eller `cancelled`. */
+            status: string;
+        };
+        WebhookInfo: {
+            /** Format: date-time */
+            created_at: string;
+            created_by?: string | null;
+            description: string;
+            /** @description Händelser som skickas. Tom lista: alla. */
+            events: string[];
+            /** Format: uuid */
+            id: string;
+            url: string;
+        };
+        Webhooks: {
+            /** @description Händelser som kan väljas. */
+            available_events: string[];
+            /** @description De senaste 30 leveranserna till kårens mottagare. */
+            deliveries: components["schemas"]["WebhookDelivery"][];
+            endpoints: components["schemas"]["WebhookInfo"][];
         };
     };
     responses: never;
@@ -2608,6 +2821,86 @@ export interface operations {
             };
         };
     };
+    list_webhooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kårens id eller nyckel, t.ex. `group-1001` */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Webhooks"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kårens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateWebhook"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedWebhook"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     me: {
         parameters: {
             query?: never;
@@ -2866,6 +3159,47 @@ export interface operations {
             };
         };
     };
+    person_attendance: {
+        parameters: {
+            query?: {
+                /** @description Termin, t.ex. `HT2026`, `VT 2027` eller termins-id `20261`. Standard: innevarande termin. */
+                term?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Personens id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonAttendance"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     person_audit: {
         parameters: {
             query?: never;
@@ -2934,6 +3268,33 @@ export interface operations {
             };
         };
     };
+    list_permissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionInfo"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     delete_view: {
         parameters: {
             query?: never;
@@ -2959,6 +3320,62 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Problem"];
                 };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revoke_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Mottagarens id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    ping_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Mottagarens id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             404: {
                 headers: {

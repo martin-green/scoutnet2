@@ -215,11 +215,11 @@ pub async fn list_members(
     Query(q): Query<MemberQuery>,
 ) -> ApiResult<Json<MemberPage>> {
     let started = Instant::now();
-    let (_, _, body_path) = load_visible_body(&state, &user, &key, Permission::MembersRead).await?;
+    let (_, _, body_path) = load_visible_body(&state, &user, &key, Permission::MEMBERS_READ).await?;
     let scope = group_scope(&state, &body_path).await?;
-    let roots = user.0.roots_for(Permission::MembersRead);
-    let personal_roots = user.0.roots_for(Permission::PersonalRead);
-    let economy_roots = user.0.roots_for(Permission::EconomyRead);
+    let roots = user.0.roots_for(Permission::MEMBERS_READ);
+    let personal_roots = user.0.roots_for(Permission::PERSONAL_READ);
+    let economy_roots = user.0.roots_for(Permission::ECONOMY_READ);
 
     let statuses = {
         let s = csv_list(q.status.as_deref());
@@ -319,9 +319,9 @@ pub async fn list_members(
     let items =
         rows.into_iter()
             .map(|r| {
-                let contact = user.0.can(Permission::MembersContactRead, &r.effective_path);
-                let personal = user.0.can(Permission::PersonalRead, &r.effective_path);
-                let economy = user.0.can(Permission::EconomyRead, &r.effective_path);
+                let contact = user.0.can(Permission::MEMBERS_CONTACT_READ, &r.effective_path);
+                let personal = user.0.can(Permission::PERSONAL_READ, &r.effective_path);
+                let economy = user.0.can(Permission::ECONOMY_READ, &r.effective_path);
                 if !contact {
                     redacted.extend(["email", "alt_email", "mobile_phone", "home_phone"]);
                 }

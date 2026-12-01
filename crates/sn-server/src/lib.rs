@@ -27,6 +27,8 @@ pub mod auth;
 pub mod authz;
 pub mod config;
 pub mod error;
+pub mod events;
+pub mod jobs;
 pub mod modules;
 pub mod oidc;
 pub mod openapi;

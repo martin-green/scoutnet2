@@ -246,7 +246,7 @@ pub async fn statistics(
     Path(key): Path<String>,
 ) -> ApiResult<Json<Statistics>> {
     let started = Instant::now();
-    let (_, kind, path) = load_visible_body(&state, &user, &key, Permission::ReportsRead).await?;
+    let (_, kind, path) = load_visible_body(&state, &user, &key, Permission::REPORTS_READ).await?;
     let scope = group_scope(&state, &path).await?;
     let today = chrono::Local::now().date_naive();
     let term = Term::containing(today);

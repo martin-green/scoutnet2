@@ -3,6 +3,7 @@
 	import { bodyHref } from '#lib/bodies.ts';
 	import AuditList from '#lib/components/AuditList.svelte';
 	import PersonPanel from '#lib/components/PersonPanel.svelte';
+	import { personTab } from '#lib/modules/index.ts';
 	import { session } from '#lib/session.svelte.ts';
 
 	let person = $state<PersonDetail | null>(null);
@@ -45,8 +46,6 @@
 					<dd>{person.membership.group.name}</dd>
 					{#if person.troop}<dt>Avdelning</dt><dd>{person.troop.name}</dd>{/if}
 					{#if person.patrol}<dt>Patrull</dt><dd>{person.patrol.name}</dd>{/if}
-					<dt>Närvaro {person.attendance.term}</dt>
-					<dd>{person.attendance.present} av {person.attendance.total}</dd>
 					{#if currentFee}
 						{@const s = feeStatusLabels[currentFee.status]}
 						<dt>Avgift {currentFee.term}</dt>
@@ -80,6 +79,18 @@
 			<AuditList personId={session.me.person_id} self />
 			<p class="muted small">Kommer senare: ladda ner alla dina uppgifter (registerutdrag enligt GDPR) och hantera samtycken.</p>
 		</section>
+
+		<!-- Flikar från modulerna, t.ex. Närvaro (web/src/lib/modules/<modul>/PersonTab.svelte). -->
+		{#each person?.module_tabs ?? [] as t (t.module + t.key)}
+			{@const load = personTab(t.module)}
+			{#if load}
+				<section class="card">
+					{#await load() then mod}
+						<mod.default personId={session.me.person_id} tab={t.key} />
+					{/await}
+				</section>
+			{/if}
+		{/each}
 	</div>
 	{#if open && person}
 		<PersonPanel id={person.id} onclose={() => (open = false)} />

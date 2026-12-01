@@ -1,5 +1,5 @@
 use anyhow::Context;
-use sn_server::{AppState, Config, MIGRATOR, app};
+use sn_server::{AppState, Config, MIGRATOR, app, jobs};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
@@ -30,7 +30,11 @@ async fn main() -> anyhow::Result<()> {
     MIGRATOR.run(&db).await.context("migrering misslyckades")?;
 
     let bind = config.bind;
+    let worker = config.worker;
     let state = AppState::new(db, config)?;
+    if worker {
+        jobs::spawn(state.clone());
+    }
     let listener = TcpListener::bind(bind).await?;
     tracing::info!("Scoutnet 2 lyssnar på http://{bind}  (API-dokumentation: http://{bind}/docs)");
     axum::serve(listener, app(&state)).with_graceful_shutdown(shutdown()).await?;

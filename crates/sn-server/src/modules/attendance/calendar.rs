@@ -18,7 +18,7 @@ use crate::routes::bodies::load_visible_body;
 use crate::{
     AppState,
     auth::{CurrentUser, hash_token, load_grants},
-    authz::{Permission, Principal},
+    authz::Principal,
     error::{ApiError, ApiResult},
 };
 
@@ -37,7 +37,7 @@ pub async fn create_calendar(
     user: CurrentUser,
     Path(key): Path<String>,
 ) -> ApiResult<(StatusCode, Json<CalendarSubscription>)> {
-    let (body_id, ..) = load_visible_body(&state, &user, &key, Permission::AttendanceRead).await?;
+    let (body_id, ..) = load_visible_body(&state, &user, &key, super::READ).await?;
     let mut bytes = [0u8; 32];
     getrandom::fill(&mut bytes).map_err(|e| anyhow::anyhow!("slumptal: {e}"))?;
     let token = hex::encode(bytes);
@@ -65,7 +65,7 @@ pub async fn delete_calendar(
     user: CurrentUser,
     Path(key): Path<String>,
 ) -> ApiResult<StatusCode> {
-    let (body_id, ..) = load_visible_body(&state, &user, &key, Permission::AttendanceRead).await?;
+    let (body_id, ..) = load_visible_body(&state, &user, &key, super::READ).await?;
     sqlx::query("DELETE FROM calendar_token WHERE account_id = $1 AND body_id = $2")
         .bind(user.0.account_id)
         .bind(body_id)
@@ -130,8 +130,7 @@ pub async fn ical_feed(State(state): State<AppState>, Path(file): Path<String>) 
         auth_time: Utc::now(),
         grants: load_grants(&state.db, person_id).await?,
     };
-    if !principal.can(Permission::AttendanceRead, &path) || !crate::modules::is_active(&state, super::ID, &path).await?
-    {
+    if !principal.can(super::READ, &path) || !crate::modules::is_active(&state, super::ID, &path).await? {
         return Err(ApiError::NotFound);
     }
     let meetings = sqlx::query_as::<_, FeedMeeting>(

@@ -16,6 +16,7 @@ use crate::{
     auth::CurrentUser,
     authz::{Permission, role_label},
     error::{ApiError, ApiResult},
+    events,
 };
 
 const MAX_ROWS: usize = 500;
@@ -86,11 +87,11 @@ pub async fn bulk(
     Path(key): Path<String>,
     Json(req): Json<BulkRequest>,
 ) -> ApiResult<Json<BulkResult>> {
-    let (group_id, kind, path) = load_visible_body(&state, &user, &key, Permission::MembersRead).await?;
+    let (group_id, kind, path) = load_visible_body(&state, &user, &key, Permission::MEMBERS_READ).await?;
     if kind != "group" {
         return Err(ApiError::BadRequest("massåtgärder görs i en kår".into()));
     }
-    if !user.0.can(Permission::MembersManage, &path) {
+    if !user.0.can(Permission::MEMBERS_MANAGE, &path) {
         return Err(ApiError::Forbidden);
     }
     if !matches!(req.action.as_str(), "move" | "admit") {
@@ -149,7 +150,8 @@ pub async fn bulk(
     .await?;
 
     let mut rows = Vec::with_capacity(candidates.len());
-    let mut todo: Vec<(Uuid, Option<Uuid>, bool)> = Vec::new();
+    // Person, medlemskap, ledare och avdelningen personen flyttas från.
+    let mut todo: Vec<(Uuid, Option<Uuid>, bool, Option<Uuid>)> = Vec::new();
     for c in &candidates {
         let name = format!("{} {}", c.first_name, c.last_name);
         let from = match (c.membership_status.as_deref(), &c.troop_name, &c.patrol_name) {
@@ -175,11 +177,11 @@ pub async fn bulk(
                             roles.join(", ")
                         ));
                     }
-                    todo.push((c.id, c.membership_id, c.is_leader.unwrap_or(false)));
+                    todo.push((c.id, c.membership_id, c.is_leader.unwrap_or(false), c.troop_id));
                 }
             }
             ("move", Some(_)) => skip(&mut row, "Är inte aktiv medlem. Använd \"Ta in\"."),
-            ("admit", Some("waiting" | "pending")) => todo.push((c.id, c.membership_id, false)),
+            ("admit", Some("waiting" | "pending")) => todo.push((c.id, c.membership_id, false, None)),
             ("admit", Some(_)) => skip(&mut row, "Är redan aktiv medlem. Använd \"Flytta\"."),
             _ => skip(&mut row, "Kan inte hanteras"),
         }
@@ -254,6 +256,17 @@ pub async fn bulk(
             .bind(pid)
             .execute(&mut *tx)
             .await?;
+        }
+        // Händelser i samma transaktion, så att moduler och integrationer får veta det som har ändrats.
+        let actor = Some(user.0.account_id);
+        for (person, _, _, from) in &todo {
+            if req.action == "admit" {
+                let data = serde_json::json!({ "troop_id": req.troop_id, "patrol_id": req.patrol_id });
+                events::publish_each(&mut tx, events::kind::MEMBER_JOINED, &[*person], group_id, &data, actor).await?;
+            }
+            let data =
+                serde_json::json!({ "from_troop_id": from, "troop_id": req.troop_id, "patrol_id": req.patrol_id });
+            events::publish_each(&mut tx, events::kind::PLACEMENT_CHANGED, &[*person], group_id, &data, actor).await?;
         }
         tx.commit().await?;
         audit(
