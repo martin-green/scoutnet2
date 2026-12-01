@@ -32,6 +32,7 @@ pub mod jobs;
 pub mod modules;
 pub mod oidc;
 pub mod openapi;
+pub mod pdf;
 pub mod routes;
 pub mod seed;
 pub mod services;

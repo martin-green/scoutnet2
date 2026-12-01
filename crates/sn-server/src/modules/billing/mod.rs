@@ -8,7 +8,6 @@
 pub mod bgmax;
 pub mod codes;
 pub mod payments;
-pub mod pdf;
 pub mod runs;
 
 use axum::routing::{delete, get, post};

@@ -15,13 +15,14 @@ use sn_domain::{Half, Term};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::{FEES, READ, RUNS, codes, pdf::Page};
+use super::{FEES, READ, RUNS, codes};
 use crate::{
     AppState,
     auth::CurrentUser,
     authz::Permission,
     error::{ApiError, ApiResult},
     modules::attendance::{TermQuery, parse_term},
+    pdf::Page,
     routes::{audit, bodies::load_visible_body},
     services::{self, TermFee},
 };

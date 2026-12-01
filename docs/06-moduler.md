@@ -342,7 +342,7 @@ sequenceDiagram
 |---|---|---|---|---|
 | ✅ **Närvaro** (`attendance`) | Terminsplanering, närvaro i mobilen, kalender (iCal), fliken Närvaro i personkortet | – | – → `attendance.recorded` | Modul i prototypen |
 | 📄 **Bidrag** (`grants`) | Kommunala aktivitetsbidrag: kommunens regler som data, kontroll per sammankomst, DAK-export. Senare även lägerbidrag. | Närvaro | `attendance.recorded` → – | Modul i prototypen |
-| 🏛️ **Statsbidrag** (`state_grant`) | Statsbidrag från MUCF via Scouterna: medlemsföreningar på kår-, avdelnings- eller patrullnivå, ögonblicksbild 31/12, årsmöten i mobilen, förifylld ansökan, godkännande med ScoutID, revision och utbetalning | – (använder Närvaro, Fakturering och E-postlistor om de är på) | `placement.changed`, `membership.confirmed`, `attendance.recorded` → `state_grant.*` | Planerad, [plan](./moduler/statsbidrag.md) |
+| 🏛️ **Statsbidrag** (`state_grant`) | Statsbidrag från MUCF via Scouterna: medlemsföreningar på kår-, avdelnings- eller patrullnivå, ögonblicksbild 31/12, årsmöten i mobilen, förifylld ansökan, godkännande med ScoutID, revision och utbetalning | – (använder Närvaro, Fakturering och E-postlistor om de är på) | `placement.changed`, `membership.confirmed`, `attendance.recorded` → `state_grant.*` | **Modul i prototypen** (etapp 0), [plan](./moduler/statsbidrag.md) |
 | 📊 **Statistik** (`statistics`) | Medlemsutveckling, ålder och kön, scouter per ledare, närvaro per gren, väntelista | – (använder Närvaro om den är på) | – | **Ny modul** i prototypen |
 | 🔌 **Integrationer** (`integrations`) | API-nycklar per kår, Scoutnet-kompatibelt API, webhooks med signerade händelser | – | `member.*`, `placement.changed`, `attendance.recorded` → webhooks | Modul i prototypen |
 | 💳 **Fakturering** (`billing`) | Kansliets terminsfakturering i omgångar med brytdatum, påminnelser, returpost som skannas in, betalningar från Bankgiro, Swish och Fritidskortet (hela eller delar av avgiften) till rätt person, återbetalning till rätt källa, avräkning till kår och distrikt, SIE4. Tar över avgiftsfälten från kärnan. | – | `member.joined`, `member.left`, `person.address_changed` → `invoice.*`, `membership.confirmed` | **Modul i prototypen** (etapp 0), [plan](./moduler/fakturering.md) |
@@ -394,7 +394,7 @@ Menyval, brödsmulor, spärr, aktivering per enhet, beroenden, behörigheter i r
    - kontrakt och katalog
    - aktivering per enhet med arv, låsning och beroenden
    - spärr, meny och brödsmulor från modulerna
-   - sju moduler: Närvaro, Bidrag, Statistik, Integrationer, Märken (med exempelkartor), E-postlistor och Fakturering
+   - åtta moduler: Närvaro, Bidrag, Statistik, Integrationer, Märken (med exempelkartor), E-postlistor, Fakturering och Statsbidrag
    - utbyggnadspunkterna behörigheter, flikar i personkortet, kort på översikten, händelser (outbox) och jobb, med webhooks i Integrationer som första mottagare
 2. **Fas 1 (fundament): kärnans SDK.** Utbyggnadspunkterna nedan gör att planerade moduler kan byggas utan att kärnan görs om. Varje punkt byggs en gång och används av flera moduler.
 
@@ -409,7 +409,7 @@ Menyval, brödsmulor, spärr, aktivering per enhet, beroenden, behörigheter i r
    | Bekräftat medlemskap per termin (`membership_term`) | Fakturering (skriver), Statsbidrag och Statistik (läser) | ✅ `services::confirm_term` |
    | Filterspråket som tjänst ("vilka matchar den här vyn?") | E-postlistor, Fakturering (urval), Statsbidrag | ✅ `routes::members::matching_people` |
    | Kolumner, filter, flikar och kort från moduler | Alla | ✅ flikar och kort. Kolumner och filter återstår. |
-   | Arkiv per enhet och underskrift med ScoutID (step-up, hash av dokumentet) | Statsbidrag (protokoll), Fakturering (PDF), E-postlistor (bilagor) | |
+   | Arkiv per enhet och underskrift med ScoutID (step-up, hash av dokumentet) | Statsbidrag (protokoll), Fakturering (PDF), E-postlistor (bilagor) | Delvis: PDF-skrivaren i kärnan (`src/pdf.rs`) och underskrift med hash i Statsbidrag. Arkivet återstår. |
    | Filer och bilder per modul (lagring med storleksgräns, typkontroll och virussökning) | Märken (kartor och märkesbilder), E-postlistor (bilagor), Statsbidrag (protokoll) | |
    | Webbsidor som hittas automatiskt i `modules/<id>/web` | Alla | Delvis: komponenter i `web/src/lib/modules/<id>/`, sidorna ligger kvar under `routes` |
 

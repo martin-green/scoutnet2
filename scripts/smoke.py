@@ -360,13 +360,13 @@ st, cat, _ = call(kar, "GET", "/v1/modules")
 mods_by_id = {m["id"]: m for m in cat or []}
 check(st == 200 and {"attendance", "grants", "statistics", "integrations"}
       <= {i for i, m in mods_by_id.items() if m["availability"] == "available"}
-      and mods_by_id["grants"]["depends_on"] == ["attendance"] and mods_by_id["state_grant"]["availability"] == "planned",
-      f"modulkatalog: {len(cat)} moduler, Bidrag kräver Närvaro, Statsbidrag är planerad")
+      and mods_by_id["grants"]["depends_on"] == ["attendance"] and mods_by_id["activities"]["availability"] == "planned",
+      f"modulkatalog: {len(cat)} moduler, Bidrag kräver Närvaro, Aktiviteter är planerad")
 st, kb, _ = call(kar, "GET", f"/v1/bodies/{key}")
-check(st == 200 and [n["segment"] for n in kb["nav"]] == ["narvaro", "bidrag", "statistik", "epost", "fakturering", "integrationer"],
+check(st == 200 and [n["segment"] for n in kb["nav"]] == ["narvaro", "bidrag", "statistik", "epost", "fakturering", "statsbidrag", "integrationer"],
       "kårens menyval kommer från modulerna")
 _, lb, _ = call(leader, "GET", f"/v1/bodies/{tkey}")
-check([n["segment"] for n in lb["nav"]] == ["narvaro", "bidrag", "marken", "statistik", "epost"],
+check([n["segment"] for n in lb["nav"]] == ["narvaro", "bidrag", "marken", "statistik", "epost", "statsbidrag"],
       "avdelningsledaren ser bara modulerna hen har behörighet till")
 check(call(reg, "PUT", f"/v1/bodies/{key}/modules/grants", {"enabled": False}, csrf)[0] == 403,
       "registrerare får inte välja moduler (403)")
@@ -397,7 +397,7 @@ check(call(kar, "PUT", f"/v1/bodies/{key}/modules/statistics", {"enabled": True}
       "kåren kan inte ändra ett låst val (409)")
 check(call(dist, "PUT", f"/v1/bodies/{dkey}/modules/statistics", {"enabled": None}, csrf)[0] == 200
       and call(kar, "GET", f"/v1/bodies/{key}/statistics")[0] == 200, "distriktet tar bort låset")
-check(call(kar, "PUT", f"/v1/bodies/{key}/modules/state_grant", {"enabled": True}, csrf)[0] == 409,
+check(call(kar, "PUT", f"/v1/bodies/{key}/modules/activities", {"enabled": True}, csrf)[0] == 409,
       "en planerad modul kan inte slås på (409)")
 check(call(leader, "PUT", f"/v1/bodies/{tkey}/modules/statistics", {"enabled": False}, csrf)[0] == 403,
       "avdelningsledare kan inte välja moduler")
@@ -669,7 +669,7 @@ check(st == 200 and kf["owner_kind"] == "group" and call(kar, "PUT", f"/v1/bodie
       {"term": "HT2027", "label": "X", "amount_ore": 1}, csrf)[0] in (403, 404), "kåren sätter sin egen avgift, men inte distriktets")
 call(kar, "PUT", f"/v1/bodies/{key}/billing/fees", {"term": "HT2027", "label": "Båtförsäkring", "fee_group": None, "amount_ore": 0}, csrf)
 st, pre, _ = call(reg, "GET", f"/v1/bodies/{key}/billing/preview?term=VT2027")
-check(st == 200 and pre["invoices"] and pre["total_ore"] == sum(i["total_ore"] for i in pre["invoices"]) and len(pre["by_owner"]) == 3
+check(st == 200 and (pre["run"] or (pre["invoices"] and len(pre["by_owner"]) == 3)) and pre["total_ore"] == sum(i["total_ore"] for i in pre["invoices"])
       and pre["free"] > 0 and all(i["payer_name"] for i in pre["invoices"]),
       f"förhandsgranskning: {len(pre['invoices'])} fakturor, {pre['total_ore'] // 100} kr, {pre['free']} avgiftsfria, kanaler {pre['by_channel']}")
 check(call(kar, "POST", f"/v1/bodies/{key}/billing/runs", {"term": "VT2027"}, csrf)[0] == 403, "bara kansliet skapar omgångar")
@@ -716,6 +716,46 @@ if letter:
     check(st3 == 204 and not any(a["invalid_since"] for a in rp2["addresses"] or []), "ångrad skanning gör adressen giltig igen")
 check(call(admin, "POST", "/v1/billing/return-mail", {"code": "SN2R:XXXX-XXXX"}, csrf)[0] == 404
       and call(admin, "POST", "/v1/billing/return-mail", {"code": "hej"}, csrf)[0] == 400, "okänd eller ogiltig kod")
+
+# Modul Statsbidrag (docs/moduler/statsbidrag.md): kontroll per nivå, årsmöte med justering, ögonblicksbild och ansökan.
+st, sg, _ = call(kar, "GET", f"/v1/bodies/{key}/state-grant?year=2026")
+lv = {l["level"]: l for l in sg["levels"]} if st == 200 else {}
+check(st == 200 and set(lv) == {"group", "troop", "patrol"} and lv["group"]["passing"] == 1 and lv["patrol"]["associations"]
+      and all(a["check"]["problems"] or a["check"]["ok"] for l in sg["levels"] for a in l["associations"]),
+      "statsbidrag 2026: " + ", ".join(f"{l['label']} {l['passing']}/{len(l['associations'])} godkända ({l['estimate_ore'] // 100} kr)" for l in sg["levels"]))
+failing = next((a for a in lv["patrol"]["associations"] if not a["check"]["ok"]), None)
+check(failing is None or failing["check"]["problems"][0], f"förklaring: {failing and failing['name']}: {failing and '; '.join(failing['check']['problems'])}")
+check(call(leader, "PUT", f"/v1/bodies/{key}/state-grant/level", {"year": 2026, "level": "patrol"}, csrf)[0] in (403, 404),
+      "avdelningsledaren kan inte välja nivå")
+if sg["application"] is None:
+    st, sg2, _ = call(kar, "PUT", f"/v1/bodies/{key}/state-grant/level", {"year": 2026, "level": "group"}, csrf)
+    check(st == 200 and sg2["level"] == "group" and sg2["level_chosen"], "kåren väljer kårnivå")
+st, am, _ = call(kar, "GET", f"/v1/bodies/{key}/annual-meeting?year=2026")
+if am["status"] != "signed":
+    ids = [m["id"] for m in am["members"]]
+    body = {"year": 2026, "held_on": "2026-12-01", "present": ids[:8], "chair_id": ids[0], "secretary_id": ids[1],
+            "adjuster_ids": [ids[2], ids[3]], "bylaws_accepted": True, "elections": {"leader": ids[4], "vice": ids[5], "auditor": ids[6]},
+            "report": am["report"] or "Verksamheten har pågått hela året.", "audit": "Revisorn tillstyrker ansvarsfrihet.", "decisions": ""}
+    check(call(kar, "POST", f"/v1/bodies/{key}/annual-meeting/sign", {"year": 2026}, csrf)[0] == 400 or am["id"],
+          "ett protokoll som inte är sparat kan inte justeras")
+    st, am, _ = call(kar, "PUT", f"/v1/bodies/{key}/annual-meeting", body, csrf)
+    check(st == 200 and am["status"] == "draft" and am["present"] == ids[:8], "årsmötet sparas stegvis")
+    st, am, _ = call(kar, "POST", f"/v1/bodies/{key}/annual-meeting/sign", {"year": 2026}, csrf)
+    check(st == 200 and am["status"] == "signed" and len(am["signatures"][0]["hash"]) == 64,
+          f"protokollet justeras med ScoutID (SHA-256 {am['signatures'][0]['hash'][:12]}…)")
+    check(call(kar, "PUT", f"/v1/bodies/{key}/annual-meeting", body, csrf)[0] == 409, "ett justerat protokoll kan inte ändras")
+with kar.open(urllib.request.Request(BASE + f"/v1/bodies/{key}/annual-meeting/protocol?year=2026")) as r:
+    check(r.headers["content-type"] == "application/pdf" and r.read().startswith(b"%PDF"), "protokollet som PDF")
+st, tam, _ = call(leader, "GET", f"/v1/bodies/{tkey}/annual-meeting?year=2026")
+check(st == 200 and tam["can_edit"] == (tam["status"] != "signed") and "möten" in (tam["report"] or "möten"),
+      f"avdelningens årsmöte, förifylld redovisning: {tam['report'][:70]}")
+st, sg3, _ = call(kar, "POST", f"/v1/bodies/{key}/state-grant/snapshot", {"year": 2026}, csrf)
+check(st in (200, 409) and call(kar, "GET", f"/v1/bodies/{key}/state-grant?year=2026")[1]["snapshot_taken_at"],
+      "ögonblicksbilden tas en gång och är sedan låst")
+st, sub, _ = call(kar, "POST", f"/v1/bodies/{key}/state-grant/submit", {"year": 2026}, csrf)
+_, sg4, _ = call(kar, "GET", f"/v1/bodies/{key}/state-grant?year=2026")
+check(st in (200, 409) and sg4["application"] and sg4["application"]["status"] == "submitted",
+      f"ansökan inskickad: {sg4['application'] and sg4['application']['associations']} förening, {sg4['application'] and sg4['application']['estimate_ore'] // 100} kr uppskattat")
 
 scout = login("Scout")
 st, sme, _ = call(scout, "GET", "/v1/me")

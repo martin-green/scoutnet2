@@ -241,6 +241,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/bodies/{id}/annual-meeting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Årsmötet för en avdelning eller patrull: sparat eller ett nytt utkast med förifylld verksamhetsredovisning. */
+        get: operations["get_annual_meeting"];
+        /** Sparar årsmötet (stegvis under mötet). Ett justerat protokoll kan inte ändras. Kräver `state_grant_meeting`. */
+        put: operations["save_annual_meeting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/annual-meeting/protocol": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Protokollet som PDF. */
+        get: operations["protocol_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/annual-meeting/sign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Justerar protokollet med ScoutID: ansvarig ledare (och justerarna på ledarens telefon). Kräver
+         *     färsk inloggning. Protokollets hash sparas, och därefter kan det inte ändras.
+         */
+        post: operations["sign_annual_meeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/bodies/{id}/api-keys": {
         parameters: {
             query?: never;
@@ -653,6 +708,80 @@ export interface paths {
         put?: never;
         /** Prickar av, godkänner eller ångrar ett steg för en eller flera scouter i avdelningen. Kräver `program_write`. */
         post: operations["post_progress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/state-grant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kårens statsbidrag: regelkontroll per medlemsförening, jämförelse mellan nivåerna, förslag,
+         *     årsmötenas status och ansökan. Ändrar inget. Kräver `state_grant_read`.
+         */
+        get: operations["get_state_grant"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/state-grant/level": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Väljer nivå för medlemsföreningarna. Kräver `state_grant_manage`. */
+        put: operations["choose_level"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/state-grant/snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tar ögonblicksbilden nu i stället för 31 december (för demon). Kräver `state_grant_manage`. */
+        post: operations["snapshot_now"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/state-grant/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Skickar in ansökan. Kräver ögonblicksbild, vald nivå och justerade årsmöten för de föreningar som
+         *     uppfyller reglerna. Kräver `state_grant_manage` och färsk inloggning.
+         */
+        post: operations["submit"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1117,6 +1246,38 @@ export interface components {
              */
             other: number;
         };
+        AnnualMeeting: {
+            adjuster_ids: string[];
+            audit: string;
+            /** Format: uuid */
+            body_id: string;
+            body_name: string;
+            bylaws: string;
+            bylaws_accepted: boolean;
+            can_edit: boolean;
+            /** Format: uuid */
+            chair_id?: string | null;
+            decisions: string;
+            /** @description Val: `leader` (patrulledare eller ordförande), `vice` och `auditor`. */
+            elections: {
+                [key: string]: string;
+            };
+            /** Format: date */
+            held_on: string;
+            /** Format: uuid */
+            id?: string | null;
+            /** @description Föreningens medlemmar (för närvaro och val) och avdelningens ledare. */
+            members: components["schemas"]["PersonRef"][];
+            present: string[];
+            report: string;
+            /** Format: uuid */
+            secretary_id?: string | null;
+            signatures: components["schemas"]["Signature"][];
+            /** @description `none`, `draft` eller `signed`. */
+            status: string;
+            /** Format: int32 */
+            year: number;
+        };
         ApiKeyInfo: {
             /** Format: date-time */
             created_at: string;
@@ -1127,6 +1288,18 @@ export interface components {
             last_used_at?: string | null;
             name: string;
             scopes: string[];
+        };
+        ApplicationInfo: {
+            /** Format: int32 */
+            associations: number;
+            /** Format: int64 */
+            estimate_ore: number;
+            level: string;
+            /** Format: int32 */
+            members: number;
+            status: string;
+            /** Format: date-time */
+            submitted_at: string;
         };
         ArchiveItem: {
             /** Format: int64 */
@@ -1140,6 +1313,22 @@ export interface components {
             reasons: string[];
             sender_name: string;
             subject: string;
+        };
+        Association: {
+            /** Format: uuid */
+            body_id: string;
+            check: components["schemas"]["Check"];
+            kind: string;
+            /** @description Årsmötets status: `none`, `draft` eller `signed`. */
+            meeting: string;
+            /** Format: uuid */
+            meeting_id?: string | null;
+            name: string;
+            /**
+             * Format: int32
+             * @description Enhetens nummer (för adressen, t.ex. `/patrull/7001`).
+             */
+            number: number;
         };
         AttachmentInfo: {
             content_type: string;
@@ -1386,6 +1575,30 @@ export interface components {
         CalendarSubscription: {
             /** @description Prenumerationsadress (webcal/https). Visas bara när den skapas. */
             url: string;
+        };
+        /** @description Resultatet för en medlemsförening. */
+        Check: {
+            /** @description Medlemmar med bekräftat medlemskap (betald avgift eller bekräftad avgiftsbefriad). */
+            confirmed: number;
+            /**
+             * Format: int64
+             * @description Uppskattat bidrag om föreningen godkänns (öre).
+             */
+            estimate_ore: number;
+            /** @description Medlemmar i åldersspannet under bidragsåret. */
+            in_age: number;
+            members: number;
+            ok: boolean;
+            /** @description Förklaringar till det som inte uppfyller reglerna. */
+            problems: string[];
+            /** Format: int32 */
+            share_pct: number;
+        };
+        ChooseLevel: {
+            /** @description `group`, `troop` eller `patrol`. */
+            level: string;
+            /** Format: int32 */
+            year: number;
         };
         ConsentDto: {
             /** Format: date-time */
@@ -1705,6 +1918,17 @@ export interface components {
             status: string;
             /** Format: int32 */
             term_id: number;
+        };
+        LevelResult: {
+            associations: components["schemas"]["Association"][];
+            /** @description Medlemmar i åldersspannet i godkända föreningar. */
+            counted_members: number;
+            /** Format: int64 */
+            estimate_ore: number;
+            label: string;
+            /** @description `group`, `troop` eller `patrol`. */
+            level: string;
+            passing: number;
         };
         /** @description En lista som går att skicka till. */
         ListDef: {
@@ -2108,7 +2332,7 @@ export interface components {
          * @description Behörighet. Kärnans och de inbyggda modulernas, se `GET /v1/permissions`.
          * @enum {string}
          */
-        Permission: "body_read" | "members_read" | "members_contact_read" | "personal_read" | "national_id_read" | "members_manage" | "reports_read" | "audit_read" | "economy_read" | "modules_manage" | "attendance_read" | "attendance_write" | "program_read" | "program_write" | "mailing_lists_send" | "mailing_lists_manage" | "billing_read" | "billing_fees" | "billing_runs";
+        Permission: "body_read" | "members_read" | "members_contact_read" | "personal_read" | "national_id_read" | "members_manage" | "reports_read" | "audit_read" | "economy_read" | "modules_manage" | "attendance_read" | "attendance_write" | "program_read" | "program_write" | "mailing_lists_send" | "mailing_lists_manage" | "billing_read" | "billing_fees" | "billing_runs" | "state_grant_read" | "state_grant_manage" | "state_grant_meeting";
         /** @description En behörighet i katalogen. */
         PermissionInfo: {
             description: string;
@@ -2238,6 +2462,12 @@ export interface components {
              */
             piece?: string | null;
             progress: components["schemas"]["Progress"][];
+        };
+        PersonRef: {
+            /** Format: uuid */
+            id: string;
+            is_leader: boolean;
+            name: string;
         };
         /** @description En flik i personkortet för den inloggade. */
         PersonTabDto: {
@@ -2448,6 +2678,29 @@ export interface components {
             /** @description `present`, `absent`, `excused` eller `null` (inte registrerad). */
             status?: string | null;
         };
+        /** @description Årets regler och belopp. Beloppen i prototypen är påhittade. */
+        Rules: {
+            /** Format: int32 */
+            max_age: number;
+            /** Format: int32 */
+            min_age: number;
+            min_members: number;
+            /**
+             * Format: int32
+             * @description Andel av medlemmarna som ska vara inom åldersspannet, i procent.
+             */
+            min_share_pct: number;
+            /**
+             * Format: int64
+             * @description Bidrag per godkänd medlemsförening (öre), förra årets belopp.
+             */
+            per_association_ore: number;
+            /**
+             * Format: int64
+             * @description Bidrag per medlem i åldersspannet (öre), förra årets belopp.
+             */
+            per_member_ore: number;
+        };
         RunInfo: {
             /** Format: date-time */
             created_at: string;
@@ -2491,6 +2744,25 @@ export interface components {
             term: string;
             /** Format: int64 */
             total_ore: number;
+        };
+        SaveMeeting: {
+            adjuster_ids: string[];
+            audit: string;
+            bylaws_accepted: boolean;
+            /** Format: uuid */
+            chair_id?: string | null;
+            decisions: string;
+            elections: {
+                [key: string]: string;
+            };
+            /** Format: date */
+            held_on: string;
+            present: string[];
+            report: string;
+            /** Format: uuid */
+            secretary_id?: string | null;
+            /** Format: int32 */
+            year: number;
         };
         SavedView: {
             /** Format: date-time */
@@ -2545,6 +2817,34 @@ export interface components {
             enabled?: boolean | null;
             /** @description Lås valet för underliggande enheter (förbund och distrikt). */
             locked?: boolean;
+        };
+        Signature: {
+            auth_level: string;
+            /** @description Protokollets hash (SHA-256, hex) vid justeringen. */
+            hash: string;
+            name: string;
+            role: string;
+            /** Format: date-time */
+            signed_at: string;
+        };
+        StateGrant: {
+            application?: components["schemas"]["ApplicationInfo"] | null;
+            can_manage: boolean;
+            /** @description Vald nivå: `group`, `troop` eller `patrol`. Standard: den som ger mest. */
+            level: string;
+            level_chosen: boolean;
+            levels: components["schemas"]["LevelResult"][];
+            /** @description Det som saknas innan ansökan kan skickas. */
+            missing: string[];
+            rules: components["schemas"]["Rules"];
+            /**
+             * Format: date-time
+             * @description När ögonblicksbilden togs. Saknas: kontrollen bygger på läget just nu.
+             */
+            snapshot_taken_at?: string | null;
+            suggestions: string[];
+            /** Format: int32 */
+            year: number;
         };
         Statistics: {
             /** @description Aktiva medlemmar per åldersgrupp och kön. */
@@ -2766,6 +3066,10 @@ export interface components {
             /** @description De senaste 30 leveranserna till kårens mottagare. */
             deliveries: components["schemas"]["WebhookDelivery"][];
             endpoints: components["schemas"]["WebhookInfo"][];
+        };
+        YearBody: {
+            /** Format: int32 */
+            year: number;
         };
     };
     responses: never;
@@ -3162,6 +3466,165 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_annual_meeting: {
+        parameters: {
+            query?: {
+                /** @description Bidragsår (året som ögonblicksbilden 31 december gäller). Standard: innevarande år. */
+                year?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Avdelningens eller patrullens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnualMeeting"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    save_annual_meeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Avdelningens eller patrullens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveMeeting"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnualMeeting"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    protocol_pdf: {
+        parameters: {
+            query?: {
+                /** @description Bidragsår (året som ögonblicksbilden 31 december gäller). Standard: innevarande år. */
+                year?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Avdelningens eller patrullens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    sign_annual_meeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Avdelningens eller patrullens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnualMeeting"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4342,6 +4805,173 @@ export interface operations {
                 };
             };
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_state_grant: {
+        parameters: {
+            query?: {
+                /** @description Bidragsår (året som ögonblicksbilden 31 december gäller). Standard: innevarande år. */
+                year?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Kårens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateGrant"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    choose_level: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kårens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChooseLevel"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateGrant"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    snapshot_now: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kårens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateGrant"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kårens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateGrant"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

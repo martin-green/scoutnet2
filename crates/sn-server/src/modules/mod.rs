@@ -47,6 +47,7 @@ pub mod grants;
 pub mod integrations;
 pub mod mailing_lists;
 pub mod program;
+pub mod state_grant;
 pub mod statistics;
 
 // ---------------------------------------------------------------------------------------------
@@ -176,37 +177,23 @@ pub static MODULES: &[&dyn Module] = &[
     &statistics::Statistics,
     &mailing_lists::MailingLists,
     &billing::Billing,
+    &state_grant::StateGrant,
     &integrations::Integrations,
 ];
 
 /// Moduler som planeras men inte finns ännu. De visas i katalogen så att kårer ser vad som kommer.
-static PLANNED: &[Manifest] = &[
-    Manifest {
-        id: "state_grant",
-        name: "Statsbidrag",
-        description: "Kårens årliga ansökan om statsbidrag (MUCF) på kår-, avdelnings- eller patrullnivå: \
-                      ögonblicksbild 31 december, årsmöten som hålls och protokollförs digitalt, kontroll av \
-                      reglerna i realtid och godkännande med ScoutID. Plan: docs/moduler/statsbidrag.md.",
-        icon: "🏛️",
-        availability: Availability::Planned,
-        default_enabled: false,
-        depends_on: &[],
-        nav: &[],
-        ..Manifest::EMPTY
-    },
-    Manifest {
-        id: "activities",
-        name: "Aktiviteter",
-        description: "Arrangemang och läger med anmälan, deltagarlistor, specialkost och betalning via \
+static PLANNED: &[Manifest] = &[Manifest {
+    id: "activities",
+    name: "Aktiviteter",
+    description: "Arrangemang och läger med anmälan, deltagarlistor, specialkost och betalning via \
                       Fakturering. Öppna för andra kårer och distrikt.",
-        icon: "🏕️",
-        availability: Availability::Planned,
-        default_enabled: false,
-        depends_on: &[],
-        nav: &[],
-        ..Manifest::EMPTY
-    },
-];
+    icon: "🏕️",
+    availability: Availability::Planned,
+    default_enabled: false,
+    depends_on: &[],
+    nav: &[],
+    ..Manifest::EMPTY
+}];
 
 /// Alla moduler, inbyggda först och sedan planerade.
 pub fn catalog() -> impl Iterator<Item = &'static Manifest> {
@@ -850,7 +837,7 @@ mod tests {
         let r = resolve(&[], Uuid::nil());
         assert!(r["attendance"].enabled && r["grants"].enabled);
         assert_eq!(r["attendance"].source, Source::Default);
-        assert!(!r["state_grant"].enabled, "planerade moduler är av");
+        assert!(!r["activities"].enabled, "planerade moduler är av");
     }
 
     #[test]

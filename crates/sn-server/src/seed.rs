@@ -1591,6 +1591,13 @@ pub async fn run(pool: &PgPool, cfg: &SeedConfig) -> anyhow::Result<SeedSummary>
         b.push_bind(r.id).push_bind(r.person).push_bind(&r.persona);
     });
     realistic_timestamps(&mut tx).await?;
+    // Betalda terminsavgifter ger bekräftat medlemskap i kärnan, som Fakturering gör.
+    sqlx::query(
+        "INSERT INTO membership_term (person_id, group_id, term_id, confirmed_on, source)
+         SELECT person_id, group_id, term_id, paid_on, 'payment' FROM term_fee WHERE paid_on IS NOT NULL ON CONFLICT DO NOTHING",
+    )
+    .execute(&mut *tx)
+    .await?;
     crate::modules::program::demo::seed(&mut tx).await?;
     let term = sn_domain::Term::containing(cfg.today);
     crate::modules::billing::seed(&mut tx, &[term.id(), term.next().id()]).await?;

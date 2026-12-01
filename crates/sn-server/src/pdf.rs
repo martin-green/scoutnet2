@@ -1,4 +1,4 @@
-//! En minimal PDF-skrivare för fakturor: en A4-sida med text i standardtypsnitten (Helvetica),
+//! En minimal PDF-skrivare i kärnan för modulernas dokument (fakturor, protokoll): en A4-sida med text i standardtypsnitten (Helvetica),
 //! linjer och QR-koder som fyllda rutor. Inga externa resurser och inget som körs i PDF:en.
 
 #![expect(clippy::cast_precision_loss, reason = "koordinater och antal moduler och tecken är små tal")]
