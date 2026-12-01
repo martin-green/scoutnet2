@@ -360,10 +360,10 @@ st, cat, _ = call(kar, "GET", "/v1/modules")
 mods_by_id = {m["id"]: m for m in cat or []}
 check(st == 200 and {"attendance", "grants", "statistics", "integrations"}
       <= {i for i, m in mods_by_id.items() if m["availability"] == "available"}
-      and mods_by_id["grants"]["depends_on"] == ["attendance"] and mods_by_id["billing"]["availability"] == "planned",
-      f"modulkatalog: {len(cat)} moduler, Bidrag kräver Närvaro, Fakturering är planerad")
+      and mods_by_id["grants"]["depends_on"] == ["attendance"] and mods_by_id["state_grant"]["availability"] == "planned",
+      f"modulkatalog: {len(cat)} moduler, Bidrag kräver Närvaro, Statsbidrag är planerad")
 st, kb, _ = call(kar, "GET", f"/v1/bodies/{key}")
-check(st == 200 and [n["segment"] for n in kb["nav"]] == ["narvaro", "bidrag", "statistik", "epost", "integrationer"],
+check(st == 200 and [n["segment"] for n in kb["nav"]] == ["narvaro", "bidrag", "statistik", "epost", "fakturering", "integrationer"],
       "kårens menyval kommer från modulerna")
 _, lb, _ = call(leader, "GET", f"/v1/bodies/{tkey}")
 check([n["segment"] for n in lb["nav"]] == ["narvaro", "bidrag", "marken", "statistik", "epost"],
@@ -397,7 +397,7 @@ check(call(kar, "PUT", f"/v1/bodies/{key}/modules/statistics", {"enabled": True}
       "kåren kan inte ändra ett låst val (409)")
 check(call(dist, "PUT", f"/v1/bodies/{dkey}/modules/statistics", {"enabled": None}, csrf)[0] == 200
       and call(kar, "GET", f"/v1/bodies/{key}/statistics")[0] == 200, "distriktet tar bort låset")
-check(call(kar, "PUT", f"/v1/bodies/{key}/modules/billing", {"enabled": True}, csrf)[0] == 409,
+check(call(kar, "PUT", f"/v1/bodies/{key}/modules/state_grant", {"enabled": True}, csrf)[0] == 409,
       "en planerad modul kan inte slås på (409)")
 check(call(leader, "PUT", f"/v1/bodies/{tkey}/modules/statistics", {"enabled": False}, csrf)[0] == 403,
       "avdelningsledare kan inte välja moduler")
@@ -658,6 +658,64 @@ check(st == 201 and st2 == 200 and any(a["id"] == s2["id"] for a in arch) and st
 check(call(arch_scout, "GET", f"/v1/mail/messages/{sent['id']}")[0] == 404 and call(arch_scout, "GET", f"/v1/bodies/{key}/mail/lists")[0] in (403, 404),
       "scouten ser inte andras utskick eller kårens listor")
 check(any(t["module"] == "mailing_lists" for t in own_p["module_tabs"]), "fliken Utskick på Min profil")
+
+# Modul Fakturering (docs/moduler/fakturering.md): avgifter, omgång, PDF, BgMax med Fritidskortet och returpost.
+admin = login("Förbundsadministratör")
+st, fees, _ = call(reg, "GET", f"/v1/bodies/{key}/billing/fees?term=VT2027")
+check(st == 200 and {f["owner_kind"] for f in fees} == {"organisation", "district", "group"}
+      and not any(f["can_edit"] for f in fees), f"avgifter VT 2027 på tre nivåer: {', '.join(sorted({f['label'] for f in fees}))}")
+st, kf, _ = call(kar, "PUT", f"/v1/bodies/{key}/billing/fees", {"term": "HT2027", "label": "Båtförsäkring", "fee_group": None, "amount_ore": 2000}, csrf)
+check(st == 200 and kf["owner_kind"] == "group" and call(kar, "PUT", f"/v1/bodies/{dkey}/billing/fees",
+      {"term": "HT2027", "label": "X", "amount_ore": 1}, csrf)[0] in (403, 404), "kåren sätter sin egen avgift, men inte distriktets")
+call(kar, "PUT", f"/v1/bodies/{key}/billing/fees", {"term": "HT2027", "label": "Båtförsäkring", "fee_group": None, "amount_ore": 0}, csrf)
+st, pre, _ = call(reg, "GET", f"/v1/bodies/{key}/billing/preview?term=VT2027")
+check(st == 200 and pre["invoices"] and pre["total_ore"] == sum(i["total_ore"] for i in pre["invoices"]) and len(pre["by_owner"]) == 3
+      and pre["free"] > 0 and all(i["payer_name"] for i in pre["invoices"]),
+      f"förhandsgranskning: {len(pre['invoices'])} fakturor, {pre['total_ore'] // 100} kr, {pre['free']} avgiftsfria, kanaler {pre['by_channel']}")
+check(call(kar, "POST", f"/v1/bodies/{key}/billing/runs", {"term": "VT2027"}, csrf)[0] == 403, "bara kansliet skapar omgångar")
+st, run, _ = call(admin, "POST", f"/v1/bodies/{key}/billing/runs", {"term": "VT2027"}, csrf)
+if pre["run"] is None:
+    check(st == 201 and run["invoice_count"] == len(pre["invoices"]) and run["total_ore"] == pre["total_ore"],
+          f"omgången skapad: {run.get('invoice_count')} fakturor")
+check(call(admin, "POST", f"/v1/bodies/{key}/billing/runs", {"term": "VT2027"}, csrf)[0] == 409, "omgången kan inte skapas två gånger")
+st, invs, _ = call(reg, "GET", f"/v1/bodies/{key}/billing/invoices?term=VT2027")
+check(st == 200 and invs and all(len(i["ocr"]) == 13 for i in invs), f"{len(invs)} fakturor med OCR")
+req = urllib.request.Request(BASE + f"/v1/billing/invoices/{invs[0]['id']}/pdf")
+with reg.open(req) as r:
+    body_pdf = r.read()
+    check(r.headers["content-type"] == "application/pdf" and body_pdf.startswith(b"%PDF-1.4") and b"Faktura" in body_pdf,
+          f"fakturan som PDF ({len(body_pdf) // 1024} kB) med betal-QR och returkod")
+st, demo, _ = call(admin, "POST", f"/v1/bodies/{key}/billing/demo-bgmax", None, csrf)
+if st == 200:
+    st, imp, _ = call(admin, "POST", "/v1/billing/bgmax", {"filename": demo["filename"], "content": demo["content"]}, csrf)
+    fritid = [r for r in imp["rows"] if r["source"] == "fritidskortet"]
+    check(st == 201 and imp["matched"] > 0 and imp["deviations"] >= 1 and imp["paid_invoices"] > 0,
+          f"BgMax: {imp['payments']} betalningar, {imp['matched']} matchade, {imp['deviations']} avvikelse, {imp['paid_invoices']} fakturor betalda")
+    check(call(admin, "POST", "/v1/billing/bgmax", {"filename": demo["filename"], "content": demo["content"]}, csrf)[0] == 409,
+          "samma fil kan inte läsas in två gånger")
+    if fritid:
+        _, invs2, _ = call(reg, "GET", f"/v1/bodies/{key}/billing/invoices?term=VT2027")
+        fk = next(i for i in invs2 if i["ocr"] == fritid[0]["reference"])
+        check(fk["status"] == "paid" and len(fk["payments"]) == 2 and any("Fritidskortet" in p for p in fk["payments"]),
+              f"Fritidskortet och vårdnadshavaren betalar tillsammans: {'; '.join(fk['payments'])}")
+        _, fkp, _ = call(reg, "GET", f"/v1/people/{fk['person_id']}")
+        check(any(f["term"] == "VT 2027" and f["status"] == "paid" for f in (fkp["fees"] or []))
+              and any(t["module"] == "billing" for t in fkp["module_tabs"]),
+              "betald faktura bekräftar terminen i kärnan och syns i personkortet")
+check(call(kar, "POST", "/v1/billing/bgmax", {"filename": "x", "content": "x"}, csrf)[0] == 403, "bara kansliet läser in betalningar")
+_, invs3, _ = call(reg, "GET", f"/v1/bodies/{key}/billing/invoices?term=VT2027")
+letter = next((i for i in invs3 if i["status"] == "open" and i["channel"] == "post" and not i["returned_at"]), None)
+if letter:
+    st, scan, _ = call(admin, "POST", "/v1/billing/return-mail", {"code": letter["ocr"]}, csrf)
+    _, rp, _ = call(reg, "GET", f"/v1/people/{letter['person_id']}")
+    st2, again, _ = call(admin, "POST", "/v1/billing/return-mail", {"code": letter["ocr"]}, csrf)
+    check(st == 201 and any(a["invalid_reason"] == "returpost" for a in rp["addresses"] or []) and st2 == 200 and again["already"],
+          f"returpost för {scan.get('member')}: adressen markeras som felaktig i kärnan, andra skanningen känns igen")
+    st3, _, _ = call(admin, "DELETE", f"/v1/billing/return-mail/{scan['id']}", None, csrf)
+    _, rp2, _ = call(reg, "GET", f"/v1/people/{letter['person_id']}")
+    check(st3 == 204 and not any(a["invalid_since"] for a in rp2["addresses"] or []), "ångrad skanning gör adressen giltig igen")
+check(call(admin, "POST", "/v1/billing/return-mail", {"code": "SN2R:XXXX-XXXX"}, csrf)[0] == 404
+      and call(admin, "POST", "/v1/billing/return-mail", {"code": "hej"}, csrf)[0] == 400, "okänd eller ogiltig kod")
 
 scout = login("Scout")
 st, sme, _ = call(scout, "GET", "/v1/me")

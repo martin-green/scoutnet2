@@ -187,6 +187,9 @@
 								{#if a.care_of}c/o {a.care_of}<br />{/if}
 								{a.line1}{#if a.line2}<br />{a.line2}{/if}{#if a.line3}<br />{a.line3}{/if}<br />
 								{a.postcode} {a.city}{#if a.country_code !== 'SE'}, {a.country_code}{/if}
+								{#if a.invalid_since}
+									<br /><span class="badge red">Felaktig adress ({a.invalid_reason ?? 'okänd orsak'}) sedan {fmtDate(a.invalid_since)}</span>
+								{/if}
 							</dd>
 						{:else}
 							<dt>Adress</dt>

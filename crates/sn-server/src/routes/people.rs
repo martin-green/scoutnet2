@@ -105,6 +105,10 @@ pub struct AddressDto {
     pub country_code: String,
     pub valid_from: Option<NaiveDate>,
     pub valid_to: Option<NaiveDate>,
+    /// Adressen fungerar inte (t.ex. returpost) sedan detta datum.
+    pub invalid_since: Option<NaiveDate>,
+    /// Orsak, t.ex. `returpost`.
+    pub invalid_reason: Option<String>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -401,7 +405,8 @@ pub async fn get_person(
 
     let (addresses, guardians, household, consents, merits, custom_fields, roles, role_history, placements) = tokio::try_join!(
         sqlx::query_as::<_, AddressDto>(
-            "SELECT address_type, is_primary, care_of, line1, line2, line3, postcode, city, country_code, valid_from, valid_to
+            "SELECT address_type, is_primary, care_of, line1, line2, line3, postcode, city, country_code, valid_from, valid_to,
+                    invalid_since, invalid_reason
              FROM person_address WHERE person_id = $1 AND (NOT $2 OR address_type = 'postal')
              ORDER BY is_primary DESC, address_type",
         )

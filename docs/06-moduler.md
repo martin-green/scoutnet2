@@ -345,7 +345,7 @@ sequenceDiagram
 | 🏛️ **Statsbidrag** (`state_grant`) | Statsbidrag från MUCF via Scouterna: medlemsföreningar på kår-, avdelnings- eller patrullnivå, ögonblicksbild 31/12, årsmöten i mobilen, förifylld ansökan, godkännande med ScoutID, revision och utbetalning | – (använder Närvaro, Fakturering och E-postlistor om de är på) | `placement.changed`, `membership.confirmed`, `attendance.recorded` → `state_grant.*` | Planerad, [plan](./moduler/statsbidrag.md) |
 | 📊 **Statistik** (`statistics`) | Medlemsutveckling, ålder och kön, scouter per ledare, närvaro per gren, väntelista | – (använder Närvaro om den är på) | – | **Ny modul** i prototypen |
 | 🔌 **Integrationer** (`integrations`) | API-nycklar per kår, Scoutnet-kompatibelt API, webhooks med signerade händelser | – | `member.*`, `placement.changed`, `attendance.recorded` → webhooks | Modul i prototypen |
-| 💳 **Fakturering** (`billing`) | Kansliets terminsfakturering i omgångar med brytdatum, påminnelser, returpost som skannas in, betalningar från Bankgiro, Swish och Fritidskortet (hela eller delar av avgiften) till rätt person, återbetalning till rätt källa, avräkning till kår och distrikt, SIE4. Tar över avgiftsfälten från kärnan. | – | `member.joined`, `member.left`, `person.address_changed` → `invoice.*`, `membership.confirmed` | Planerad, [plan](./moduler/fakturering.md) |
+| 💳 **Fakturering** (`billing`) | Kansliets terminsfakturering i omgångar med brytdatum, påminnelser, returpost som skannas in, betalningar från Bankgiro, Swish och Fritidskortet (hela eller delar av avgiften) till rätt person, återbetalning till rätt källa, avräkning till kår och distrikt, SIE4. Tar över avgiftsfälten från kärnan. | – | `member.joined`, `member.left`, `person.address_changed` → `invoice.*`, `membership.confirmed` | **Modul i prototypen** (etapp 0), [plan](./moduler/fakturering.md) |
 | ✉️ **E-postlistor** (`mailing_lists`) | Standardlistor per avdelning, listor från medlemslistans filter med vårdnadshavare som målgrupp, adresser som går att komma ihåg (`ledare@<kår>.lists.scouterna.se`) med kontroll av avsändaren, utskick med formatering och bilagor, arkiv för föräldrar, studsar, synk till Google Workspace och M365 | – (använder Närvaro om den är på) | `member.*`, `placement.changed`, `role.*`, `person.contact_changed`, `guardian.changed` → `list.*`, `email.bounced` | **Modul i prototypen** (etapp 0), [plan](./moduler/epostlistor.md) |
 | 🏕️ **Aktiviteter** (`activities`) | Arrangemang och läger: listan med Mina, För dig och Alla, anmälan, formulär, program med pass och kurser, avanmälan med avbokningsregler, deltagarlistor, specialkost, incheckning | – (använder Fakturering och Närvaro om de är på) | `invoice.paid` → `registration.*` | Planerad (planen 9.6 och fas 5) |
 | 🧭 **Märken och programmet** (`program`) | Programmets märken och progression som data, med kartor där scouten flyttar sin pjäs. Möten taggas med programsteg och närvaron prickar av. Ledaren godkänner. Scouten och vårdnadshavare ser kartan på Min profil. | – (använder Närvaro om den är på) | `attendance.recorded` → `program.step_completed`, `program.badge_earned` | **Modul i prototypen** (etapp 0), [plan](./moduler/marken.md) |
@@ -394,7 +394,7 @@ Menyval, brödsmulor, spärr, aktivering per enhet, beroenden, behörigheter i r
    - kontrakt och katalog
    - aktivering per enhet med arv, låsning och beroenden
    - spärr, meny och brödsmulor från modulerna
-   - sex moduler: Närvaro, Bidrag, Statistik, Integrationer, Märken (med exempelkartor) och E-postlistor
+   - sju moduler: Närvaro, Bidrag, Statistik, Integrationer, Märken (med exempelkartor), E-postlistor och Fakturering
    - utbyggnadspunkterna behörigheter, flikar i personkortet, kort på översikten, händelser (outbox) och jobb, med webhooks i Integrationer som första mottagare
 2. **Fas 1 (fundament): kärnans SDK.** Utbyggnadspunkterna nedan gör att planerade moduler kan byggas utan att kärnan görs om. Varje punkt byggs en gång och används av flera moduler.
 
@@ -404,9 +404,9 @@ Menyval, brödsmulor, spärr, aktivering per enhet, beroenden, behörigheter i r
    | Behörigheter som moduler deklarerar, med standardroller och tidsbegränsade tilldelningar | Fakturering, Statsbidrag, E-postlistor, Märken | ✅ (tidsbegränsning finns redan på rolltilldelningar) |
    | Eget schema och egna migreringar per modul | Alla | |
    | Outbox (händelser), jobb och inkommande webhooks med signaturkontroll | Fakturering (BgMax, Swish), E-postlistor (studsar, inkommande), Statsbidrag (ögonblicksbild), Märken | ✅ outbox, jobb och utgående webhooks. Inkommande återstår. |
-   | Kontaktuppgifters status: felaktig adress, studsande och bekräftad e-post | Fakturering (returpost), E-postlistor (studsar, kontroll av avsändaren) | |
+   | Kontaktuppgifters status: felaktig adress, studsande och bekräftad e-post | Fakturering (returpost), E-postlistor (studsar, kontroll av avsändaren) | Delvis: felaktig adress (`services::mark_address_invalid`). E-post återstår. |
    | Kortnamn per enhet, unikt i landet och med reserverade gamla namn | E-postlistor (listadresser) | |
-   | Bekräftat medlemskap per termin (`membership_term`) | Fakturering (skriver), Statsbidrag och Statistik (läser) | |
+   | Bekräftat medlemskap per termin (`membership_term`) | Fakturering (skriver), Statsbidrag och Statistik (läser) | ✅ `services::confirm_term` |
    | Filterspråket som tjänst ("vilka matchar den här vyn?") | E-postlistor, Fakturering (urval), Statsbidrag | ✅ `routes::members::matching_people` |
    | Kolumner, filter, flikar och kort från moduler | Alla | ✅ flikar och kort. Kolumner och filter återstår. |
    | Arkiv per enhet och underskrift med ScoutID (step-up, hash av dokumentet) | Statsbidrag (protokoll), Fakturering (PDF), E-postlistor (bilagor) | |

@@ -149,6 +149,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/billing/bgmax": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Läser in en BgMax-fil: betalningar med känd OCR knyts till fakturan (delbetalningar summeras),
+         *     och fakturan blir betald när summan räcker. Övriga blir avvikelser. Kräver `billing_runs`.
+         */
+        post: operations["import_bgmax"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/invoices/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fakturan som PDF med betal-QR (UsingQR) och returkod. Inget personnummer. */
+        get: operations["invoice_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/return-mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** De senaste skanningarna av returpost som den inloggade får se. */
+        get: operations["list_returns"];
+        put?: never;
+        /**
+         * Registrerar returpost: fakturan markeras som returnerad och adressen som felaktig i kärnan.
+         *     Kräver `billing_runs`.
+         */
+        post: operations["scan_return"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/return-mail/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Ångrar en skanning (fel brev). Adressen blir giltig igen om ingen annan returpost gäller den. */
+        delete: operations["undo_return"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/bodies/{id}": {
         parameters: {
             query?: never;
@@ -212,6 +287,105 @@ export interface paths {
         get: operations["attendance_summary"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/billing/demo-bgmax": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * En BgMax-exempelfil för kårens öppna fakturor (för demon): de flesta betalar hela beloppet, en
+         *     vårdnadshavare betalar 550 kr med Fritidskortet och resten själv, och en betalning har okänd OCR.
+         */
+        post: operations["demo_bgmax"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/billing/fees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Avgifterna som gäller kåren en termin (förbundets, distriktets och kårens). Kräver `billing_read`. */
+        get: operations["get_fees"];
+        /**
+         * Lägger till eller ändrar en avgift för enheten (förbund, distrikt eller kår). Kräver `billing_fees`.
+         *     Avgifterna kan inte ändras för en termin där kåren redan har en omgång.
+         */
+        put: operations["put_fee"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/billing/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kårens fakturor för en termin. Kräver `billing_read`. */
+        get: operations["list_invoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/billing/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Förhandsgranskning av terminens ordinarie omgång för kåren: fakturor, belopp per nivå och kanal,
+         *     och varningar. Ändrar inget. Kräver `billing_read`.
+         */
+        get: operations["preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/billing/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Omgångar under enheten (för kansliet: alla kårer). Kräver `billing_read`. */
+        get: operations["list_runs"];
+        put?: never;
+        /**
+         * Skapar terminens ordinarie omgång för kåren: fakturor med OCR och returkod, och terminsavgiften
+         *     i kärnan. Kan bara göras en gång per kår och termin. Kräver `billing_runs` och färsk inloggning.
+         */
+        post: operations["create_run"];
         delete?: never;
         options?: never;
         head?: never;
@@ -734,6 +908,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/people/{id}/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Personens fakturor (fliken Fakturor i personkortet och på Min profil). */
+        get: operations["person_invoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/people/{id}/mail": {
         parameters: {
             query?: never;
@@ -897,6 +1088,13 @@ export interface components {
             care_of?: string | null;
             city?: string | null;
             country_code: string;
+            /** @description Orsak, t.ex. `returpost`. */
+            invalid_reason?: string | null;
+            /**
+             * Format: date
+             * @description Adressen fungerar inte (t.ex. returpost) sedan detta datum.
+             */
+            invalid_since?: string | null;
             is_primary: boolean;
             line1: string;
             line2?: string | null;
@@ -1255,6 +1453,10 @@ export interface components {
             /** @description Starttid `HH:MM` (svensk tid). */
             time: string;
         };
+        CreateRun: {
+            /** @description Termin, t.ex. `VT2027`. */
+            term: string;
+        };
         CreateView: {
             list: string;
             name: string;
@@ -1301,6 +1503,10 @@ export interface components {
             label: string;
             value: string;
         };
+        DemoFile: {
+            content: string;
+            filename: string;
+        };
         DevLoginRequest: {
             /** Format: uuid */
             account_id: string;
@@ -1318,6 +1524,46 @@ export interface components {
             /** @description Mottagaren som förhandsvisningen visas för (index i listan över mottagare). */
             preview_for?: number | null;
             subject: string;
+        };
+        /** @description En faktura som omgången skulle skapa. */
+        DraftInvoice: {
+            address_text: string;
+            /** @description `post`, `email`, `efaktura` eller `kivra`. */
+            channel: string;
+            fee_group?: string | null;
+            lines: components["schemas"]["DraftLine"][];
+            name: string;
+            payer_name: string;
+            /** Format: uuid */
+            person_id: string;
+            /** Format: int32 */
+            total_ore: number;
+            warnings: string[];
+        };
+        DraftLine: {
+            /** Format: int32 */
+            amount_ore: number;
+            label: string;
+            /** Format: uuid */
+            owner_id: string;
+            owner_name: string;
+        };
+        Fee: {
+            /** Format: int32 */
+            amount_ore: number;
+            /** Format: uuid */
+            body_id: string;
+            /** @description Avgiftsgrupp, t.ex. `Ledare`. Saknas: alla grupper som inte har en egen rad. */
+            fee_group?: string | null;
+            /** Format: uuid */
+            id: string;
+            label: string;
+            /** @description `organisation`, `district` eller `group`. */
+            owner_kind: string;
+            owner_name: string;
+        };
+        FeeRow: components["schemas"]["Fee"] & {
+            can_edit: boolean;
         };
         Flow: {
             /** Format: int64 */
@@ -1403,6 +1649,62 @@ export interface components {
             /** Format: uuid */
             id: string;
             last_name: string;
+        };
+        ImportBgMax: {
+            /** @description Filens innehåll som text. */
+            content: string;
+            filename: string;
+        };
+        ImportResult: {
+            deviations: number;
+            /** Format: uuid */
+            file_id: string;
+            matched: number;
+            /** @description Fakturor som blev helt betalda. */
+            paid_invoices: number;
+            payments: number;
+            rows: components["schemas"]["ImportedPayment"][];
+            /** Format: int64 */
+            total_ore: number;
+        };
+        ImportedPayment: {
+            /** Format: int64 */
+            amount_ore: number;
+            member?: string | null;
+            /** @description T.ex. "Delbetalning, 50 kr kvar" eller "Okänd OCR". */
+            note?: string | null;
+            payer: string;
+            reference: string;
+            /** @description `bankgiro` eller `fritidskortet`. */
+            source: string;
+            /** @description `matched` eller `deviation`. */
+            status: string;
+        };
+        InvoiceRow: {
+            /** Format: int32 */
+            amount_ore: number;
+            channel: string;
+            /** Format: date */
+            due_date: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            ocr: string;
+            /** Format: date */
+            paid_on?: string | null;
+            /** Format: int32 */
+            paid_ore: number;
+            payer_name: string;
+            /** @description Betalningar, t.ex. "550 kr Fritidskortet 2027-02-10". Bara med ekonomibehörighet eller för personen själv. */
+            payments: string[];
+            /** Format: uuid */
+            person_id: string;
+            /** Format: date-time */
+            returned_at?: string | null;
+            /** @description `open`, `paid` eller `credited`. */
+            status: string;
+            /** Format: int32 */
+            term_id: number;
         };
         /** @description En lista som går att skicka till. */
         ListDef: {
@@ -1778,6 +2080,12 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        OwnerTotal: {
+            owner_kind: string;
+            owner_name: string;
+            /** Format: int64 */
+            total_ore: number;
+        };
         PathDto: {
             /** Format: uuid */
             from: string;
@@ -1800,7 +2108,7 @@ export interface components {
          * @description Behörighet. Kärnans och de inbyggda modulernas, se `GET /v1/permissions`.
          * @enum {string}
          */
-        Permission: "body_read" | "members_read" | "members_contact_read" | "personal_read" | "national_id_read" | "members_manage" | "reports_read" | "audit_read" | "economy_read" | "modules_manage" | "attendance_read" | "attendance_write" | "program_read" | "program_write" | "mailing_lists_send" | "mailing_lists_manage";
+        Permission: "body_read" | "members_read" | "members_contact_read" | "personal_read" | "national_id_read" | "members_manage" | "reports_read" | "audit_read" | "economy_read" | "modules_manage" | "attendance_read" | "attendance_write" | "program_read" | "program_write" | "mailing_lists_send" | "mailing_lists_manage" | "billing_read" | "billing_fees" | "billing_runs";
         /** @description En behörighet i katalogen. */
         PermissionInfo: {
             description: string;
@@ -2086,6 +2394,20 @@ export interface components {
             /** Format: uuid */
             step_id: string;
         };
+        ReturnScan: {
+            address_text: string;
+            /** @description Brevet var redan registrerat som returpost. */
+            already: boolean;
+            group_name: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            invoice_id: string;
+            member: string;
+            payer_name: string;
+            /** Format: date-time */
+            scanned_at: string;
+        };
         RoleGrantDto: {
             /** Format: uuid */
             body_id: string;
@@ -2126,6 +2448,50 @@ export interface components {
             /** @description `present`, `absent`, `excused` eller `null` (inte registrerad). */
             status?: string | null;
         };
+        RunInfo: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date */
+            cutoff: string;
+            /** Format: date */
+            due_date: string;
+            group_name: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            invoice_count: number;
+            /** Format: int64 */
+            paid: number;
+            /** Format: int64 */
+            paid_ore: number;
+            /** Format: int64 */
+            returned: number;
+            /** Format: int32 */
+            term_id: number;
+            /** Format: int64 */
+            total_ore: number;
+        };
+        RunPreview: {
+            /** @description Redan bekräftade för terminen (t.ex. betalt), som inte får någon faktura. */
+            already_paid: number;
+            /** @description Antal fakturor per kanal. */
+            by_channel: {
+                [key: string]: number;
+            };
+            /** @description Belopp per nivå: förbundet, distriktet och kåren. */
+            by_owner: components["schemas"]["OwnerTotal"][];
+            /** Format: date */
+            cutoff: string;
+            /** Format: date */
+            due_date: string;
+            /** @description Avgiftsfria (0 kr) som inte får någon faktura. */
+            free: number;
+            invoices: components["schemas"]["DraftInvoice"][];
+            run?: components["schemas"]["RunInfo"] | null;
+            term: string;
+            /** Format: int64 */
+            total_ore: number;
+        };
         SavedView: {
             /** Format: date-time */
             created_at: string;
@@ -2140,6 +2506,10 @@ export interface components {
             /** @description Frågan som i adressfältet, t.ex. `troop_type=sparare&sort=-birth_date`. */
             query: string;
             shared: boolean;
+        };
+        ScanReturn: {
+            /** @description Returkoden (`SN2R:…`), betal-QR:ens innehåll eller OCR-numret. */
+            code: string;
         };
         ScheduleInfo: {
             description: string;
@@ -2161,6 +2531,14 @@ export interface components {
             attachments?: components["schemas"]["NewAttachment"][];
             /** @description Testutskick till avsändaren själv. */
             test?: boolean;
+        };
+        SetFee: {
+            /** Format: int32 */
+            amount_ore: number;
+            fee_group?: string | null;
+            label: string;
+            /** @description Termin, t.ex. `VT2027`. */
+            term: string;
         };
         SetModule: {
             /** @description `true` eller `false`. `null` tar bort enhetens eget val, så att valet ärvs igen. */
@@ -2581,6 +2959,188 @@ export interface operations {
             };
         };
     };
+    import_bgmax: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportBgMax"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Filen är redan inläst */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    invoice_pdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Fakturans id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_returns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnScan"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    scan_return: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScanReturn"];
+            };
+        };
+        responses: {
+            /** @description Redan registrerad */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnScan"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnScan"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    undo_return: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Skanningens id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_body: {
         parameters: {
             query?: never;
@@ -2756,6 +3316,266 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    demo_bgmax: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kårens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoFile"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_fees: {
+        parameters: {
+            query?: {
+                /** @description Termin, t.ex. `HT2026`, `VT 2027` eller termins-id `20261`. Standard: innevarande termin. */
+                term?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Kårens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeeRow"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_fee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Enhetens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetFee"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Fee"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_invoices: {
+        parameters: {
+            query?: {
+                /** @description Termin, t.ex. `HT2026`, `VT 2027` eller termins-id `20261`. Standard: innevarande termin. */
+                term?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Kårens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceRow"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    preview: {
+        parameters: {
+            query?: {
+                /** @description Termin, t.ex. `HT2026`, `VT 2027` eller termins-id `20261`. Standard: innevarande termin. */
+                term?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Kårens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunPreview"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_runs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Enhetens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunInfo"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kårens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRun"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunInfo"];
+                };
+            };
+            /** @description Kräver färsk inloggning */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4172,6 +4992,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditLog"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    person_invoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Personens id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceRow"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             404: {

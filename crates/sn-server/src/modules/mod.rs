@@ -42,6 +42,7 @@ use crate::{
 };
 
 pub mod attendance;
+pub mod billing;
 pub mod grants;
 pub mod integrations;
 pub mod mailing_lists;
@@ -174,25 +175,12 @@ pub static MODULES: &[&dyn Module] = &[
     &program::Program,
     &statistics::Statistics,
     &mailing_lists::MailingLists,
+    &billing::Billing,
     &integrations::Integrations,
 ];
 
 /// Moduler som planeras men inte finns ännu. De visas i katalogen så att kårer ser vad som kommer.
 static PLANNED: &[Manifest] = &[
-    Manifest {
-        id: "billing",
-        name: "Fakturering",
-        description: "Terminsavgifter som kansliet fakturerar centralt i omgångar med brytdatum, påminnelser, \
-                      betalningar från Bankgiro, Swish och Fritidskortet (hela eller delar av avgiften) till rätt \
-                      person, returpost som skannas in och markerar adressen som felaktig, och avräkning till kår \
-                      och distrikt. Plan: docs/moduler/fakturering.md.",
-        icon: "💳",
-        availability: Availability::Planned,
-        default_enabled: false,
-        depends_on: &[],
-        nav: &[],
-        ..Manifest::EMPTY
-    },
     Manifest {
         id: "state_grant",
         name: "Statsbidrag",
@@ -862,7 +850,7 @@ mod tests {
         let r = resolve(&[], Uuid::nil());
         assert!(r["attendance"].enabled && r["grants"].enabled);
         assert_eq!(r["attendance"].source, Source::Default);
-        assert!(!r["billing"].enabled, "planerade moduler är av");
+        assert!(!r["state_grant"].enabled, "planerade moduler är av");
     }
 
     #[test]
