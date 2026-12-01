@@ -2,7 +2,7 @@
 
 > Version 0.3, 2026-12-01. Förslag till arkitektur, med en fungerande grund i prototypen.
 > Hör ihop med [planen](./02-plan.md) (avsnitt 4 och bilaga A) och [prototypen](./03-prototyp.md).
-> Planer för enskilda moduler: [Fakturering](./moduler/fakturering.md), [Statsbidrag](./moduler/statsbidrag.md), [E-postlistor](./moduler/epostlistor.md) och [Märken och programmet](./moduler/marken.md).
+> Planer för enskilda moduler: [Fakturering](./moduler/fakturering.md), [Statsbidrag](./moduler/statsbidrag.md), [E-postlistor](./moduler/epostlistor.md), [Märken och programmet](./moduler/marken.md) och [Aktiviteter](./moduler/aktiviteter.md).
 >
 > **Ändringar i 0.3:** fem utbyggnadspunkter i kärnan finns nu i prototypen (avsnitt 4.2): behörigheter som modulerna deklarerar, flikar i personkortet, kort på översikten, händelser via en transaktionell outbox och en jobbkö med schemalagda jobb. Modulen Integrationer har webhooks som första mottagare av händelserna (avsnitt 7).
 
@@ -347,7 +347,7 @@ sequenceDiagram
 | 🔌 **Integrationer** (`integrations`) | API-nycklar per kår, Scoutnet-kompatibelt API, webhooks med signerade händelser | – | `member.*`, `placement.changed`, `attendance.recorded` → webhooks | Modul i prototypen |
 | 💳 **Fakturering** (`billing`) | Kansliets terminsfakturering i omgångar med brytdatum, påminnelser, returpost som skannas in, betalningar från Bankgiro, Swish och Fritidskortet (hela eller delar av avgiften) till rätt person, återbetalning till rätt källa, avräkning till kår och distrikt, SIE4. Tar över avgiftsfälten från kärnan. | – | `member.joined`, `member.left`, `person.address_changed` → `invoice.*`, `membership.confirmed` | **Modul i prototypen** (etapp 0), [plan](./moduler/fakturering.md) |
 | ✉️ **E-postlistor** (`mailing_lists`) | Standardlistor per avdelning, listor från medlemslistans filter med vårdnadshavare som målgrupp, adresser som går att komma ihåg (`ledare@<kår>.lists.scouterna.se`) med kontroll av avsändaren, utskick med formatering och bilagor, arkiv för föräldrar, studsar, synk till Google Workspace och M365 | – (använder Närvaro om den är på) | `member.*`, `placement.changed`, `role.*`, `person.contact_changed`, `guardian.changed` → `list.*`, `email.bounced` | **Modul i prototypen** (etapp 0), [plan](./moduler/epostlistor.md) |
-| 🏕️ **Aktiviteter** (`activities`) | Arrangemang och läger: listan med Mina, För dig och Alla, anmälan, formulär, program med pass och kurser, avanmälan med avbokningsregler, deltagarlistor, specialkost, incheckning | – (använder Fakturering och Närvaro om de är på) | `invoice.paid` → `registration.*` | Planerad (planen 9.6 och fas 5) |
+| 🏕️ **Aktiviteter** (`activities`) | Arrangemang och läger: listan med Mina, För dig och Alla, anmälan, formulär, program med pass och kurser, avanmälan med avbokningsregler, deltagarlistor, specialkost, incheckning | – (använder Fakturering och Närvaro om de är på) | `invoice.paid` → `activities.registered`, `activities.cancelled`, `activities.promoted` | **Modul i prototypen** (etapp 0), [plan](./moduler/aktiviteter.md) |
 | 🧭 **Märken och programmet** (`program`) | Programmets märken och progression som data, med kartor där scouten flyttar sin pjäs. Möten taggas med programsteg och närvaron prickar av. Ledaren godkänner. Scouten och vårdnadshavare ser kartan på Min profil. | – (använder Närvaro om den är på) | `attendance.recorded` → `program.step_completed`, `program.badge_earned` | **Modul i prototypen** (etapp 0), [plan](./moduler/marken.md) |
 
 "Använder X om den är på" är ett **valfritt beroende**. Modulen fungerar utan X men får mer funktion med den. Statistik visar till exempel närvaro per gren bara när Närvaro är på. Det är redan implementerat.
@@ -394,7 +394,7 @@ Menyval, brödsmulor, spärr, aktivering per enhet, beroenden, behörigheter i r
    - kontrakt och katalog
    - aktivering per enhet med arv, låsning och beroenden
    - spärr, meny och brödsmulor från modulerna
-   - åtta moduler: Närvaro, Bidrag, Statistik, Integrationer, Märken (med exempelkartor), E-postlistor, Fakturering och Statsbidrag
+   - nio moduler: Närvaro, Bidrag, Statistik, Integrationer, Märken (med exempelkartor), E-postlistor, Fakturering, Statsbidrag och Aktiviteter. Alla planerade moduler finns nu i etapp 0, och katalogen har inga planerade moduler kvar.
    - utbyggnadspunkterna behörigheter, flikar i personkortet, kort på översikten, händelser (outbox) och jobb, med webhooks i Integrationer som första mottagare
 2. **Fas 1 (fundament): kärnans SDK.** Utbyggnadspunkterna nedan gör att planerade moduler kan byggas utan att kärnan görs om. Varje punkt byggs en gång och används av flera moduler.
 

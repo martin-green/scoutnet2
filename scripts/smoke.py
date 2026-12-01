@@ -360,13 +360,13 @@ st, cat, _ = call(kar, "GET", "/v1/modules")
 mods_by_id = {m["id"]: m for m in cat or []}
 check(st == 200 and {"attendance", "grants", "statistics", "integrations"}
       <= {i for i, m in mods_by_id.items() if m["availability"] == "available"}
-      and mods_by_id["grants"]["depends_on"] == ["attendance"] and mods_by_id["activities"]["availability"] == "planned",
-      f"modulkatalog: {len(cat)} moduler, Bidrag kräver Närvaro, Aktiviteter är planerad")
+      and mods_by_id["grants"]["depends_on"] == ["attendance"] and all(m["availability"] == "available" for m in cat),
+      f"modulkatalog: {len(cat)} moduler, Bidrag kräver Närvaro, alla planerade moduler finns nu")
 st, kb, _ = call(kar, "GET", f"/v1/bodies/{key}")
-check(st == 200 and [n["segment"] for n in kb["nav"]] == ["narvaro", "bidrag", "statistik", "epost", "fakturering", "statsbidrag", "integrationer"],
+check(st == 200 and [n["segment"] for n in kb["nav"]] == ["narvaro", "bidrag", "statistik", "epost", "fakturering", "statsbidrag", "arrangemang", "integrationer"],
       "kårens menyval kommer från modulerna")
 _, lb, _ = call(leader, "GET", f"/v1/bodies/{tkey}")
-check([n["segment"] for n in lb["nav"]] == ["narvaro", "bidrag", "marken", "statistik", "epost", "statsbidrag"],
+check([n["segment"] for n in lb["nav"]] == ["narvaro", "bidrag", "marken", "statistik", "epost", "statsbidrag", "arrangemang"],
       "avdelningsledaren ser bara modulerna hen har behörighet till")
 check(call(reg, "PUT", f"/v1/bodies/{key}/modules/grants", {"enabled": False}, csrf)[0] == 403,
       "registrerare får inte välja moduler (403)")
@@ -397,8 +397,8 @@ check(call(kar, "PUT", f"/v1/bodies/{key}/modules/statistics", {"enabled": True}
       "kåren kan inte ändra ett låst val (409)")
 check(call(dist, "PUT", f"/v1/bodies/{dkey}/modules/statistics", {"enabled": None}, csrf)[0] == 200
       and call(kar, "GET", f"/v1/bodies/{key}/statistics")[0] == 200, "distriktet tar bort låset")
-check(call(kar, "PUT", f"/v1/bodies/{key}/modules/activities", {"enabled": True}, csrf)[0] == 409,
-      "en planerad modul kan inte slås på (409)")
+check(call(kar, "PUT", f"/v1/bodies/{key}/modules/finns_inte", {"enabled": True}, csrf)[0] == 404,
+      "en okänd modul kan inte slås på (404)")
 check(call(leader, "PUT", f"/v1/bodies/{tkey}/modules/statistics", {"enabled": False}, csrf)[0] == 403,
       "avdelningsledare kan inte välja moduler")
 
@@ -756,6 +756,58 @@ st, sub, _ = call(kar, "POST", f"/v1/bodies/{key}/state-grant/submit", {"year": 
 _, sg4, _ = call(kar, "GET", f"/v1/bodies/{key}/state-grant?year=2026")
 check(st in (200, 409) and sg4["application"] and sg4["application"]["status"] == "submitted",
       f"ansökan inskickad: {sg4['application'] and sg4['application']['associations']} förening, {sg4['application'] and sg4['application']['estimate_ore'] // 100} kr uppskattat")
+
+# Modul Aktiviteter (docs/moduler/aktiviteter.md): Mina, För dig och Alla, anmälan, väntelista och avbokning.
+act_scout = login("Scout")
+_, ame, _ = call(act_scout, "GET", "/v1/me")
+st, fy, _ = call(act_scout, "GET", "/v1/activities?tab=for_you")
+names = {a["name"] for a in fy}
+check(st == 200 and {"Vintervandring i fjällen", "Kårens julavslutning"} <= names and "Trygga möten för ledare" not in names
+      and "Spårarhajk med övernattning" not in names, f"För dig (utmanare): {', '.join(sorted(names))}")
+_, lfy, _ = call(leader, "GET", "/v1/activities?tab=for_you")
+_, lall, _ = call(leader, "GET", "/v1/activities?tab=all")
+check("Trygga möten för ledare" in {a["name"] for a in lfy} and "Spårarhajk med övernattning" in {a["name"] for a in lall}
+      and not any(a["is_past"] for a in lall), "ledaren får ledarkursen under För dig, och avdelningens hajk under Alla")
+winter = next(a for a in fy if a["name"] == "Vintervandring i fjällen")
+check(winter["places_left"] == 0 and winter["waitlist"] >= 2 and winter["organizer"]["kind"] == "district"
+      and winter["closes_in_days"] is not None, f"fullt läger: {winter['registered']} anmälda, {winter['waitlist']} på väntelistan, stänger om {winter['closes_in_days']} dagar")
+st, wd, _ = call(act_scout, "POST", f"/v1/activities/{winter['id']}/registrations", {"person_id": ame["person_id"], "food": "Glutenfri"}, csrf)
+me_reg = next((m for m in wd["mine"] if m["person_id"] == ame["person_id"]), None) if st == 200 else None
+check(st == 200 and me_reg and me_reg["status"] == "waitlist" and me_reg["waitlist_position"] >= 3,
+      f"anmälan till fullt läger hamnar på väntelistan (plats {me_reg and me_reg['waitlist_position']})")
+st, mine, _ = call(act_scout, "GET", "/v1/activities?tab=mine")
+check(st == 200 and any(a["id"] == winter["id"] for a in mine), "Mina visar det jag är anmäld till")
+check(call(act_scout, "DELETE", f"/v1/activities/{winter['id']}/registrations/{ame['person_id']}", None, csrf)[0] == 200,
+      "scouten avanmäler sig själv")
+check(call(act_scout, "GET", f"/v1/activities/{winter['id']}/participants")[0] == 404, "scouten ser inte deltagarlistan")
+# Väntelistan flyttas upp och avbokningsregeln räknas: kåren ordnar ett arrangemang med en plats.
+from datetime import datetime, timedelta, timezone
+now = datetime.now(timezone.utc)
+iso = lambda d: d.isoformat().replace("+00:00", "Z")
+st, ev, _ = call(kar, "POST", f"/v1/bodies/{key}/activities", {
+    "name": "Rökprov: styrelsemiddag", "kind": "event", "starts_at": iso(now + timedelta(days=20)), "ends_at": iso(now + timedelta(days=20, hours=3)),
+    "closes_at": iso(now + timedelta(days=10)), "capacity": 1, "fee_ore": 10000,
+    "cancellation": [{"from": (now - timedelta(days=1)).date().isoformat(), "fee_pct": 50}],
+    "sessions": [{"name": "Middag", "starts_at": iso(now + timedelta(days=20)), "ends_at": iso(now + timedelta(days=20, hours=2)), "capacity": 5}]}, csrf)
+check(st == 201 and len(ev["cancellation"]) == 1 and ev["cancellation"][0].endswith(": 50 % av avgiften") and ev["sessions"],
+      f"kåren skapar ett arrangemang med pass och avbokningsregel: {ev.get('cancellation')}")
+_, kme, _ = call(kar, "GET", "/v1/me")
+call(kar, "POST", f"/v1/activities/{ev['id']}/registrations", {"person_id": kme["person_id"], "session_ids": [ev["sessions"][0]["id"]]}, csrf)
+st, ev2, _ = call(act_scout, "POST", f"/v1/activities/{ev['id']}/registrations", {"person_id": ame["person_id"]}, csrf)
+check(st == 200 and ev2["mine"][0]["status"] == "waitlist", "andra anmälan hamnar på väntelistan")
+call(kar, "DELETE", f"/v1/activities/{ev['id']}/registrations/{kme['person_id']}", None, csrf)
+_, ev3, _ = call(act_scout, "GET", f"/v1/activities/{ev['id']}")
+_, parts, _ = call(kar, "GET", f"/v1/activities/{ev['id']}/participants")
+cancelled = next(p for p in parts if p["person_id"] == kme["person_id"])
+check(ev3["mine"][0]["status"] == "registered" and cancelled["status"] == "cancelled" and cancelled["cancel_fee_ore"] == 5000,
+      "avanmälan flyttar upp väntelistan, och avbokningsavgiften blir 50 %")
+st = call(kar, "PUT", f"/v1/activities/{ev['id']}/participants/{ame['person_id']}/check-in", {"checked_in": True}, csrf)[0]
+_, parts2, _ = call(kar, "GET", f"/v1/activities/{ev['id']}/participants")
+check(st == 204 and next(p for p in parts2 if p["person_id"] == ame["person_id"])["checked_in_at"], "arrangören checkar in på plats")
+check(call(act_scout, "POST", f"/v1/bodies/{key}/activities", {"name": "x", "kind": "event", "starts_at": iso(now), "ends_at": iso(now),
+      "closes_at": iso(now)}, csrf)[0] in (403, 404), "scouten kan inte skapa arrangemang")
+_, own_card2, _ = call(act_scout, "GET", f"/v1/people/{ame['person_id']}")
+check(any(t["module"] == "activities" for t in own_card2["module_tabs"]), "fliken Arrangemang på Min profil")
 
 scout = login("Scout")
 st, sme, _ = call(scout, "GET", "/v1/me")

@@ -41,6 +41,7 @@ use crate::{
     routes::{audit, bodies::load_visible_body},
 };
 
+pub mod activities;
 pub mod attendance;
 pub mod billing;
 pub mod grants;
@@ -178,22 +179,13 @@ pub static MODULES: &[&dyn Module] = &[
     &mailing_lists::MailingLists,
     &billing::Billing,
     &state_grant::StateGrant,
+    &activities::Activities,
     &integrations::Integrations,
 ];
 
 /// Moduler som planeras men inte finns ännu. De visas i katalogen så att kårer ser vad som kommer.
-static PLANNED: &[Manifest] = &[Manifest {
-    id: "activities",
-    name: "Aktiviteter",
-    description: "Arrangemang och läger med anmälan, deltagarlistor, specialkost och betalning via \
-                      Fakturering. Öppna för andra kårer och distrikt.",
-    icon: "🏕️",
-    availability: Availability::Planned,
-    default_enabled: false,
-    depends_on: &[],
-    nav: &[],
-    ..Manifest::EMPTY
-}];
+/// Alla planerade moduler finns nu i prototypen (etapp 0). Nästa idé läggs till här.
+static PLANNED: &[Manifest] = &[];
 
 /// Alla moduler, inbyggda först och sedan planerade.
 pub fn catalog() -> impl Iterator<Item = &'static Manifest> {
@@ -837,7 +829,6 @@ mod tests {
         let r = resolve(&[], Uuid::nil());
         assert!(r["attendance"].enabled && r["grants"].enabled);
         assert_eq!(r["attendance"].source, Source::Default);
-        assert!(!r["activities"].enabled, "planerade moduler är av");
     }
 
     #[test]

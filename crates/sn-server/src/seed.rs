@@ -1601,6 +1601,7 @@ pub async fn run(pool: &PgPool, cfg: &SeedConfig) -> anyhow::Result<SeedSummary>
     crate::modules::program::demo::seed(&mut tx).await?;
     let term = sn_domain::Term::containing(cfg.today);
     crate::modules::billing::seed(&mut tx, &[term.id(), term.next().id()]).await?;
+    crate::modules::activities::seed(&mut tx).await?;
     tx.commit().await?;
     sqlx::query("ANALYZE").execute(pool).await?;
 

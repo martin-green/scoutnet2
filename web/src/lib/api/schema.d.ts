@@ -132,6 +132,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Arrangemangen för den inloggade och barnen, med status på varje rad. */
+        get: operations["list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/activities/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ett arrangemang med pass, avbokningsregler och vem den inloggade kan anmäla. */
+        get: operations["get_activity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/activities/{id}/participants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deltagarlistan för arrangören: anmälda, väntelista och avanmälda, med specialkost och incheckning. */
+        get: operations["participants_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/activities/{id}/participants/{person}/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Checkar in en deltagare på plats (eller ångrar). */
+        put: operations["check_in"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/activities/{id}/registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Anmäler den inloggade eller ett barn. När arrangemanget är fullt hamnar anmälan på väntelistan. */
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/activities/{id}/registrations/{person}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Avanmäler (självservice). Avgiften räknas efter avbokningsregeln, och den som står först på
+         *     väntelistan får platsen.
+         */
+        delete: operations["cancel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/api-keys/{id}": {
         parameters: {
             query?: never;
@@ -235,6 +340,24 @@ export interface paths {
         get: operations["get_body"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Arrangemang som enheten ordnar. Kräver `activities_manage`. */
+        get: operations["organized"];
+        put?: never;
+        /** Skapar ett arrangemang med enheten som arrangör. Kräver `activities_manage`. */
+        post: operations["create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -999,6 +1122,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/people/{id}/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** En annan persons arrangemang (fliken i personkortet). För sig själv: samma som Mina. */
+        get: operations["person_activities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/people/{id}/attendance": {
         parameters: {
             query?: never;
@@ -1211,6 +1351,50 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ActivityDetail: components["schemas"]["ActivityRow"] & {
+            can_manage: boolean;
+            /** @description Vem den inloggade kan anmäla: sig själv och barnen. */
+            can_register: components["schemas"]["RegistrationOption"][];
+            /** @description Avbokningsreglerna som text. */
+            cancellation: string[];
+            description: string;
+            sessions: components["schemas"]["Session"][];
+        };
+        ActivityRow: {
+            /** Format: int32 */
+            capacity?: number | null;
+            /** Format: date-time */
+            closes_at: string;
+            /**
+             * Format: int64
+             * @description Dagar tills anmälan stänger, om den är öppen.
+             */
+            closes_in_days?: number | null;
+            /** Format: date-time */
+            ends_at: string;
+            /** Format: int32 */
+            fee_ore: number;
+            /** @description Riktar sig till mig eller något av mina barn. */
+            for_you: boolean;
+            /** Format: uuid */
+            id: string;
+            is_open: boolean;
+            is_past: boolean;
+            /** @description `hike`, `camp`, `course` eller `event`. */
+            kind: string;
+            location: string;
+            mine: components["schemas"]["MyRegistration"][];
+            name: string;
+            organizer: components["schemas"]["Organizer"];
+            /** Format: int64 */
+            places_left?: number | null;
+            /** Format: int64 */
+            registered: number;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: int64 */
+            waitlist: number;
+        };
         AddressDto: {
             /** @description `home`, `postal`, `invoice`, `temporary`, `other`. */
             address_type: string;
@@ -1576,6 +1760,13 @@ export interface components {
             /** @description Prenumerationsadress (webcal/https). Visas bara när den skapas. */
             url: string;
         };
+        /** @description Från `from` tas `fee_pct` procent av avgiften ut vid avanmälan. */
+        CancelRule: {
+            /** Format: int32 */
+            fee_pct: number;
+            /** Format: date */
+            from: string;
+        };
         /** @description Resultatet för en medlemsförening. */
         Check: {
             /** @description Medlemmar med bekräftat medlemskap (betald avgift eller bekräftad avgiftsbefriad). */
@@ -1593,6 +1784,9 @@ export interface components {
             problems: string[];
             /** Format: int32 */
             share_pct: number;
+        };
+        CheckIn: {
+            checked_in: boolean;
         };
         ChooseLevel: {
             /** @description `group`, `troop` eller `patrol`. */
@@ -2241,6 +2435,28 @@ export interface components {
             permission: components["schemas"]["Permission"];
             segment: string;
         };
+        MyActivity: {
+            /** Format: uuid */
+            id: string;
+            location: string;
+            name: string;
+            organizer: string;
+            /** Format: date-time */
+            starts_at: string;
+            status: string;
+        };
+        MyRegistration: {
+            name: string;
+            /** Format: uuid */
+            person_id: string;
+            /** @description `registered`, `waitlist` eller `cancelled`. */
+            status: string;
+            /**
+             * Format: int64
+             * @description Plats i väntelistan (1 = först).
+             */
+            waitlist_position?: number | null;
+        };
         NationalIdResponse: {
             national_id: string;
         };
@@ -2251,10 +2467,45 @@ export interface components {
             module: string;
             segment: string;
         };
+        NewActivity: {
+            cancellation?: components["schemas"]["CancelRule"][];
+            /** Format: int32 */
+            capacity?: number | null;
+            /** Format: date-time */
+            closes_at: string;
+            description?: string;
+            /** Format: date-time */
+            ends_at: string;
+            /** Format: int32 */
+            fee_ore?: number;
+            /** @description `hike`, `camp`, `course` eller `event`. */
+            kind: string;
+            location?: string;
+            /** Format: int32 */
+            max_age?: number | null;
+            /** Format: int32 */
+            min_age?: number | null;
+            name: string;
+            sessions?: components["schemas"]["NewSession"][];
+            /** Format: date-time */
+            starts_at: string;
+            target_roles?: string[];
+            target_troop_types?: string[];
+        };
         NewAttachment: {
             /** @description Filen som base64. */
             data: string;
             filename: string;
+        };
+        NewSession: {
+            /** Format: int32 */
+            capacity?: number | null;
+            /** Format: date-time */
+            ends_at: string;
+            leader?: string;
+            name: string;
+            /** Format: date-time */
+            starts_at: string;
         };
         NodeCounts: {
             /** Format: int64 */
@@ -2304,11 +2555,39 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        Organizer: {
+            /** @description Arrangören med sammanhang, t.ex. "Spårhundarna, Björkdalens scoutkår". */
+            context: string;
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            name: string;
+            /** Format: int32 */
+            number: number;
+        };
         OwnerTotal: {
             owner_kind: string;
             owner_name: string;
             /** Format: int64 */
             total_ore: number;
+        };
+        ParticipantRow: {
+            /** Format: int32 */
+            age: number;
+            /** Format: int32 */
+            cancel_fee_ore?: number | null;
+            /** Format: date-time */
+            checked_in_at?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Specialkost. Syns bara för arrangören. */
+            food: string;
+            name: string;
+            /** Format: uuid */
+            person_id: string;
+            sessions: string[];
+            status: string;
+            unit?: string | null;
         };
         PathDto: {
             /** Format: uuid */
@@ -2332,7 +2611,7 @@ export interface components {
          * @description Behörighet. Kärnans och de inbyggda modulernas, se `GET /v1/permissions`.
          * @enum {string}
          */
-        Permission: "body_read" | "members_read" | "members_contact_read" | "personal_read" | "national_id_read" | "members_manage" | "reports_read" | "audit_read" | "economy_read" | "modules_manage" | "attendance_read" | "attendance_write" | "program_read" | "program_write" | "mailing_lists_send" | "mailing_lists_manage" | "billing_read" | "billing_fees" | "billing_runs" | "state_grant_read" | "state_grant_manage" | "state_grant_meeting";
+        Permission: "body_read" | "members_read" | "members_contact_read" | "personal_read" | "national_id_read" | "members_manage" | "reports_read" | "audit_read" | "economy_read" | "modules_manage" | "attendance_read" | "attendance_write" | "program_read" | "program_write" | "mailing_lists_send" | "mailing_lists_manage" | "billing_read" | "billing_fees" | "billing_runs" | "state_grant_read" | "state_grant_manage" | "state_grant_meeting" | "activities_manage";
         /** @description En behörighet i katalogen. */
         PermissionInfo: {
             description: string;
@@ -2620,6 +2899,19 @@ export interface components {
             id: string;
             name: string;
         };
+        Register: {
+            food?: string;
+            /** Format: uuid */
+            person_id: string;
+            session_ids?: string[];
+        };
+        RegistrationOption: {
+            /** @description Arrangemanget riktar sig till personen. */
+            in_target: boolean;
+            name: string;
+            /** Format: uuid */
+            person_id: string;
+        };
         ReportStep: {
             /** Format: uuid */
             step_id: string;
@@ -2803,6 +3095,20 @@ export interface components {
             attachments?: components["schemas"]["NewAttachment"][];
             /** @description Testutskick till avsändaren själv. */
             test?: boolean;
+        };
+        Session: {
+            /** Format: int32 */
+            capacity?: number | null;
+            /** Format: date-time */
+            ends_at: string;
+            /** Format: uuid */
+            id: string;
+            leader: string;
+            name: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: int64 */
+            taken: number;
         };
         SetFee: {
             /** Format: int32 */
@@ -3235,6 +3541,222 @@ export interface operations {
             };
         };
     };
+    list: {
+        parameters: {
+            query?: {
+                /** @description `mine` (Mina, även tidigare), `for_you` (För dig) eller `all` (Alla kommande). */
+                tab?: string;
+                /** @description Fritext i namn, plats och arrangör. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityRow"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Arrangemangets id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityDetail"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    participants_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Arrangemangets id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParticipantRow"][];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    check_in: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Arrangemangets id */
+                id: string;
+                /** @description Personens id */
+                person: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckIn"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Arrangemangets id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Register"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityDetail"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Arrangemangets id */
+                id: string;
+                /** @description Personens id */
+                person: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityDetail"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     revoke_key: {
         parameters: {
             query?: never;
@@ -3466,6 +3988,78 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    organized: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Arrangörens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityRow"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Arrangörens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewActivity"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityDetail"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5551,6 +6145,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PersonDetail"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    person_activities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Personens id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyActivity"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             404: {
