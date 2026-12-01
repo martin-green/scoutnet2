@@ -76,7 +76,7 @@
 	<div class="shell">
 		<header class="topbar">
 			<a class="brand" href="/">
-				<img class="logo-img" src="/brand/scouterna_white_RGB.svg" alt="Scouterna" />
+				<img class="logo-img" src="/brand/scouterna_lockup_dis.svg" alt="Scouterna" />
 				<span class="product">Scoutnet <strong>2</strong></span>
 				<span class="badge accent">prototyp</span>
 			</a>
@@ -138,25 +138,27 @@
 		gap: var(--space-4);
 		padding: 0 var(--space-4);
 		background: var(--sn-blue-800);
-		color: #fff;
+		color: var(--on-brand);
+		/* Fokusramen behöver en ljus färg mot Scoutblå. */
+		--focus: var(--focus-on-brand);
 	}
 	.brand {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		color: #fff;
+		color: var(--on-brand);
 		font-size: 1.1rem;
 		text-decoration: none;
 	}
 	.logo-img {
-		height: 22px;
+		height: 26px;
 		width: auto;
 		display: block;
 	}
 	.product {
 		padding-left: var(--space-3);
 		margin-left: var(--space-1);
-		border-left: 1px solid rgb(255 255 255 / 35%);
+		border-left: 1px solid color-mix(in srgb, var(--on-brand) 35%, transparent);
 	}
 	.ctx {
 		display: flex;
@@ -165,12 +167,12 @@
 		font-size: 0.85rem;
 	}
 	.ctx .muted {
-		color: #c8d6e6;
+		color: var(--on-brand-muted);
 	}
 	.ctx select {
 		background: var(--sn-blue-900);
-		color: #fff;
-		border-color: var(--sn-blue-600);
+		color: var(--on-brand);
+		border-color: var(--color-brand-hav);
 		max-width: 420px;
 	}
 	.spacer {
@@ -180,20 +182,23 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		color: #fff;
+		color: var(--on-brand);
 	}
 	.avatar {
 		display: grid;
 		place-items: center;
 		width: 30px;
 		height: 30px;
-		border-radius: 50%;
-		background: var(--sn-accent);
-		color: var(--sn-blue-900);
+		clip-path: var(--cut-blob);
+		background: var(--color-brand-gul);
+		color: var(--color-brand-scoutbla);
 		font-weight: 700;
 	}
-	.topbar :global(.btn.ghost) {
-		color: #fff;
+	/* Knappar i toppraden får tonen "inverse" (ljus text på Scoutblå). */
+	.topbar {
+		--btn-text: var(--color-action-inverse-text);
+		--btn-subtle-hover: var(--color-action-inverse-subtle-hover);
+		--btn-subtle-pressed: var(--color-action-inverse-subtle-pressed);
 	}
 	.sidebar {
 		background: var(--surface);
@@ -213,7 +218,7 @@
 		align-items: center;
 		gap: var(--space-3);
 		padding: 9px 12px;
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius-control);
 		color: var(--text);
 		text-decoration: none;
 	}
@@ -221,10 +226,9 @@
 		background: var(--sn-blue-50);
 	}
 	.navitem.active {
-		background: var(--sn-blue-50);
-		color: var(--primary-strong);
+		background: var(--nav-active-bg);
+		color: var(--nav-active-text);
 		font-weight: 600;
-		box-shadow: inset 3px 0 0 var(--primary);
 	}
 	hr {
 		border: none;

@@ -1,72 +1,137 @@
-/* Scoutnet 2 – designsystem (prototyp). Tokens först, komponenter använder bara tokens. */
+/* Scoutnet 2 – designsystem (prototyp). Komponenter använder bara tokens.
+ *
+ * Färger, typsnitt, radier och skuggor kommer från Scouternas designtokens (scouterna-tokens.css),
+ * som följer den grafiska profilen 2026. Här finns bara appens egna alias ovanpå dem; ändra
+ * hellre aliasen än att skriva färgkoder i komponenterna.
+ * Typsnitten (Inter och Season Mix) laddas från cdn.scouterna.net i app.html. */
+@import './scouterna-tokens.css';
+
 :root {
-	--sn-blue-900: #002445;
-	/* Scouternas officiella blå (grafisk profil) */
-	--sn-blue-800: #003660;
-	--sn-blue-600: #00509e;
-	--sn-blue-500: #1868b7;
-	--sn-blue-100: #dbe8f6;
-	--sn-blue-50: #eef4fb;
-	--sn-accent: #f2a900;
-	--sn-accent-50: #fff6dc;
-	--sn-green: #2e7d32;
-	--sn-green-50: #e8f5e9;
-	--sn-red: #b3261e;
-	--sn-red-50: #fdecea;
-	--sn-gray-900: #1d2329;
-	--sn-gray-700: #3d4852;
-	--sn-gray-500: #6b7785;
-	--sn-gray-300: #c9d1da;
-	--sn-gray-200: #e1e6ec;
-	--sn-gray-100: #f1f4f7;
-	--sn-white: #ffffff;
+	/* Skalan som komponenterna använder (--sn-*), mappad på Scouternas tokens. */
+	--sn-blue-900: var(--color-blue-950);
+	--sn-blue-800: var(--color-brand-scoutbla);
+	--sn-blue-600: var(--color-brand-hav);
+	--sn-blue-500: var(--color-blue-500);
+	--sn-blue-100: var(--color-blue-100);
+	--sn-blue-50: var(--color-blue-50);
+	--sn-accent: var(--color-brand-gul);
+	--sn-accent-50: var(--color-feedback-warning-bg);
+	--sn-green: var(--color-feedback-success-solid);
+	--sn-green-50: var(--color-feedback-success-bg);
+	--sn-red: var(--color-feedback-error-text);
+	--sn-red-50: var(--color-feedback-error-bg);
+	/* Mörk text som ska vara mörk även i mörkt läge (till exempel på ljusa staplar). */
+	--sn-gray-900: var(--color-brand-scoutbla);
+	--sn-gray-700: var(--color-text-secondary);
+	--sn-gray-500: var(--color-text-tertiary);
+	--sn-gray-300: var(--color-border-default);
+	--sn-gray-200: var(--color-border-subtle);
+	--sn-gray-100: var(--color-bg-subtle);
+	--sn-white: var(--color-brand-sno);
 
-	--bg: var(--sn-gray-100);
-	--surface: var(--sn-white);
-	--text: var(--sn-gray-900);
-	--muted: var(--sn-gray-500);
-	--border: var(--sn-gray-200);
-	--primary: var(--sn-blue-600);
-	--primary-strong: var(--sn-blue-800);
-	--badge-gray-text: var(--sn-gray-700);
-	--badge-accent-text: #7a5300;
-	--badge-green-text: var(--sn-green);
-	--badge-red-text: var(--sn-red);
+	/* Dis är sidans bakgrund, Snö ytor. Scoutblå används i stället för svart. */
+	--bg: var(--color-bg-page);
+	--surface: var(--color-bg-surface);
+	--text: var(--color-text-primary);
+	--muted: var(--color-text-tertiary);
+	--border: var(--color-border-subtle);
+	--primary: var(--color-text-link);
+	--primary-strong: var(--color-text-primary);
+	--focus: var(--color-border-focus);
+	/* Text och detaljer på Scoutblå yta (topprad, inloggning). */
+	--on-brand: var(--color-text-inverse);
+	--on-brand-muted: var(--color-brand-himmel);
+	--focus-on-brand: var(--color-border-focus-inverse);
+	/* Knappar enligt scout-button i Scouterna/ui (grenen feat/new-brand-button): tonen "default".
+	   Mörk yta (toppraden, mörkt läge) byter till tonen "inverse" genom att sätta om de här. */
+	--btn-solid: var(--color-action-default-solid);
+	--btn-solid-hover: var(--color-action-default-solid-hover);
+	--btn-solid-pressed: var(--color-action-default-solid-pressed);
+	--btn-on-solid: var(--color-action-default-on-solid);
+	--btn-text: var(--color-action-default-text);
+	--btn-subtle-hover: var(--color-action-default-subtle-hover);
+	--btn-subtle-pressed: var(--color-action-default-subtle-pressed);
+	--btn-disabled-solid: var(--color-action-disabled-solid);
+	--btn-disabled-text: var(--color-action-disabled-text);
+	--nav-active-bg: var(--color-nav-active);
+	--nav-active-text: var(--color-brand-scoutbla);
+	--badge-gray-text: var(--color-text-secondary);
+	--badge-accent-text: var(--color-feedback-warning-text);
+	--badge-green-text: var(--color-feedback-success-text);
+	--badge-red-text: var(--color-feedback-error-text);
+	/* Staplar och diagram. Texten på staplarna är alltid mörk, så de är ljusa även i mörkt läge. */
+	--bar-good: var(--color-tile-green);
+	--bar-ok: var(--color-tile-yellow);
+	--bar-low: var(--color-tile-orange);
+	--bar-track: var(--color-bg-subtle);
+	/* Text och symboler på en grön fyllning (--sn-green). */
+	--on-green: var(--color-feedback-success-on-solid);
+	--chart-a: var(--color-brand-hav);
+	--chart-b: var(--color-brand-lila);
 
-	--radius: 10px;
-	--radius-sm: 6px;
-	--shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 4px 16px rgb(0 0 0 / 6%);
+	/* Knappformerna "cut" och "arrow" från scout-button. Pilspetsen har fast djup. */
+	--shape-cut: polygon(3px 0, calc(100% - 3px) 0, 100% calc(100% - 3px), calc(100% - 3px) 100%, 0 100%, 0 3px);
+	--shape-arrow: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%);
+	/* Profilens handklippta former för avatar och inloggningspanel. */
+	--cut-blob: polygon(30% 2%, 72% 0, 98% 28%, 100% 70%, 74% 98%, 28% 100%, 2% 72%, 0 30%);
+	--cut-panel: polygon(0 3%, 30% 0, 97% 1%, 100% 50%, 98% 100%, 8% 99%, 1% 96%);
+
+	--radius: var(--radius-lg);
+	/* Knappar, fält och menyval. Eget namn: --radius-sm finns redan bland tokens (2 px). */
+	--radius-control: var(--radius-md);
+	--shadow: var(--shadow-sm);
+	/* Appens avstånd i px. Tokens --spacing-* är i rem, och appen har 15 px som rotstorlek. */
 	--space-1: 4px;
 	--space-2: 8px;
 	--space-3: 12px;
 	--space-4: 16px;
 	--space-5: 24px;
 	--space-6: 32px;
-	--font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+	--font: var(--font-family-body);
+	--font-heading: var(--font-family-heading);
 	--mono: ui-monospace, 'Cascadia Code', 'SF Mono', monospace;
 	color-scheme: light;
 }
 
+/* Scouternas tokens har bara ett ljust tema. Det mörka är härlett ur samma skalor och använder
+   tokens för knappar på mörk yta (--color-action-inverse-*). */
 @media (prefers-color-scheme: dark) {
 	:root {
-		--bg: #0f1419;
-		--surface: #182029;
-		--text: #e6edf3;
-		--muted: #93a1af;
-		--border: #2a3540;
-		--primary: #5aa2e8;
-		--primary-strong: #8fc1f2;
-		--sn-blue-50: #16263a;
-		--sn-blue-100: #1d3550;
-		--sn-accent-50: #3a2f10;
-		--sn-green-50: #13301a;
-		--sn-red-50: #3a1714;
-		--sn-gray-100: #121a21;
-		--sn-gray-200: #26313c;
-		--badge-gray-text: #b8c4cf;
-		--badge-accent-text: #ffd36b;
-		--badge-green-text: #8fd694;
-		--badge-red-text: #ff9b92;
+		--bg: var(--color-blue-950);
+		--surface: #15363e;
+		--text: var(--color-brand-dis);
+		--muted: var(--color-neutral-400);
+		--border: #284951;
+		--primary: var(--color-blue-300);
+		--primary-strong: var(--color-blue-200);
+		--focus: var(--color-border-focus-inverse);
+		--btn-solid: var(--color-action-inverse-solid);
+		--btn-solid-hover: var(--color-action-inverse-solid-hover);
+		--btn-solid-pressed: var(--color-action-inverse-solid-pressed);
+		--btn-on-solid: var(--color-action-inverse-on-solid);
+		--btn-text: var(--color-action-inverse-text);
+		--btn-subtle-hover: var(--color-action-inverse-subtle-hover);
+		--btn-subtle-pressed: var(--color-action-inverse-subtle-pressed);
+		--btn-disabled-solid: #284951;
+		--btn-disabled-text: var(--color-neutral-500);
+		--sn-blue-50: #1b424b;
+		--sn-blue-100: var(--color-blue-800);
+		--sn-accent-50: #3a3115;
+		/* Ljusare grön för text och staplar mot mörk yta; därför mörk text ovanpå. */
+		--sn-green: var(--color-green-500);
+		--sn-green-50: var(--color-green-950);
+		--on-green: var(--color-blue-950);
+		/* Staplarnas text är mörk, så även den tomma delen av stapeln är ljus. */
+		--bar-track: var(--color-neutral-300);
+		--sn-red: var(--color-red-500);
+		--sn-red-50: var(--color-red-950);
+		--sn-gray-100: #12323a;
+		--sn-gray-200: #284951;
+		--sn-gray-300: #36585f;
+		--badge-gray-text: var(--color-neutral-300);
+		--badge-accent-text: var(--color-yellow-300);
+		--badge-green-text: var(--color-green-300);
+		--badge-red-text: var(--color-red-300);
 		--shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 4px 16px rgb(0 0 0 / 30%);
 		color-scheme: dark;
 	}
@@ -94,14 +159,20 @@ a:hover {
 	text-decoration: underline;
 }
 
+/* Sidrubriker i rubriktypsnittet (Season Mix, bara vikt 600). Sektions- och kortrubriker i Inter fet,
+   som tokens för title-nivån, så att täta vyer förblir lugna. */
 h1,
 h2,
 h3 {
 	margin: 0 0 var(--space-3);
 	line-height: 1.2;
+	font-weight: var(--font-weight-body-bold);
+	color: var(--primary-strong);
 }
 h1 {
-	font-size: 1.6rem;
+	font-family: var(--font-heading);
+	font-weight: var(--font-weight-heading-base);
+	font-size: 1.75rem;
 }
 h2 {
 	font-size: 1.15rem;
@@ -114,49 +185,124 @@ select {
 	color: inherit;
 }
 
+/* Knappar som scout-button i Scouterna/ui (grenen feat/new-brand-button):
+   .btn = kind "secondary" (kontur), .btn.ghost = "tertiary", .btn.primary = "primary",
+   .btn.danger = tonen "destructive". Tillstånden ändrar bara --_bg, --_outline och --_color. */
 .btn {
+	--_bg: transparent;
+	--_outline: var(--btn-text);
+	--_color: var(--btn-text);
+	position: relative;
+	isolation: isolate;
 	display: inline-flex;
 	align-items: center;
+	justify-content: center;
 	gap: var(--space-2);
 	padding: 7px 14px;
-	border-radius: var(--radius-sm);
-	border: 1px solid var(--border);
-	background: var(--surface);
+	border: 0;
+	border-radius: var(--radius-control);
+	background-color: var(--_bg);
+	box-shadow: inset 0 0 0 1px var(--_outline);
+	color: var(--_color);
+	font-weight: var(--font-weight-body-medium);
 	cursor: pointer;
 	white-space: nowrap;
+	text-decoration: none;
 }
-.btn:hover {
-	border-color: var(--primary);
+a.btn:hover {
+	text-decoration: none;
 }
+@media (hover: hover) {
+	.btn:hover:not(:disabled) {
+		--_bg: var(--btn-subtle-hover);
+	}
+}
+.btn:active:not(:disabled) {
+	--_bg: var(--btn-subtle-pressed);
+}
+.btn.danger {
+	--btn-solid: var(--color-action-destructive-solid);
+	--btn-solid-hover: var(--color-action-destructive-solid-hover);
+	--btn-solid-pressed: var(--color-action-destructive-solid-pressed);
+	--btn-on-solid: var(--color-action-destructive-on-solid);
+	--btn-text: var(--color-action-destructive-text);
+	--btn-subtle-hover: var(--color-action-destructive-subtle-hover);
+	--btn-subtle-pressed: var(--color-action-destructive-subtle-pressed);
+}
+/* Tokens har ingen mörk variant av "destructive": ljusare röd text mot mörk yta.
+   Den fyllda varianten (vit text på röd-600) fungerar i båda lägena. */
+@media (prefers-color-scheme: dark) {
+	.btn.danger {
+		--btn-text: var(--color-red-300);
+		--btn-subtle-hover: rgb(245 173 172 / 12%);
+		--btn-subtle-pressed: rgb(245 173 172 / 20%);
+	}
+}
+
+/* Primär: fylld. Knappar (handlingar) får formen "cut", länkar (navigering) formen "arrow".
+   Själva knappen förblir en vanlig ruta så att fokusramen inte följer formen; formen ritas på ::before. */
 .btn.primary {
-	background: var(--primary);
-	color: #fff;
-	border-color: var(--primary);
+	--_bg: var(--btn-solid);
+	--_outline: transparent;
+	--_color: var(--btn-on-solid);
+	--_shape: var(--shape-cut);
+	background-color: transparent;
+	border-radius: 0;
 }
-.btn.primary:hover {
-	background: var(--primary-strong);
+a.btn.primary {
+	--_shape: var(--shape-arrow);
+	padding-right: calc(14px + var(--space-2));
 }
+.btn.primary::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
+	background-color: var(--_bg);
+	clip-path: var(--_shape);
+}
+@media (hover: hover) {
+	.btn.primary:hover:not(:disabled) {
+		--_bg: var(--btn-solid-hover);
+	}
+}
+.btn.primary:active:not(:disabled) {
+	--_bg: var(--btn-solid-pressed);
+}
+
+/* Inaktiv ser likadan ut för alla toner. */
 .btn:disabled {
-	opacity: 0.5;
+	--_color: var(--btn-disabled-text);
+	--_outline: var(--btn-disabled-solid);
 	cursor: not-allowed;
 }
-.btn.ghost {
-	border-color: transparent;
-	background: transparent;
+.btn.primary:disabled {
+	--_bg: var(--btn-disabled-solid);
+	--_outline: transparent;
+}
+
+/* Tertiär: ingen kontur. */
+.btn.ghost,
+.btn.ghost:disabled {
+	--_outline: transparent;
 }
 
 .input {
 	padding: 7px 10px;
 	border: 1px solid var(--border);
-	border-radius: var(--radius-sm);
+	border-radius: var(--radius-control);
 	background: var(--surface);
 	min-width: 0;
 }
 .input:focus,
-.btn:focus-visible,
 a:focus-visible {
-	outline: 2px solid var(--sn-accent);
+	outline: 2px solid var(--focus);
 	outline-offset: 1px;
+}
+.btn:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
 }
 
 .card {

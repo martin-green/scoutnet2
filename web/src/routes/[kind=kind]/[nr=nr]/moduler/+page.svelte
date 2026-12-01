@@ -254,7 +254,7 @@
 	.notice {
 		padding: var(--space-2) var(--space-3);
 		background: var(--sn-accent-50);
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius-control);
 		font-size: 0.9rem;
 	}
 	.error {

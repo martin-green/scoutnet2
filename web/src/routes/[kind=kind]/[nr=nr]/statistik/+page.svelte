@@ -324,12 +324,10 @@
 		border-radius: 3px;
 	}
 	.bar.f {
-		background: #c2185b;
-		opacity: 0.75;
+		background: var(--chart-b);
 	}
 	.bar.m {
-		background: var(--sn-blue-500);
-		opacity: 0.85;
+		background: var(--chart-a);
 	}
 	.n {
 		font-size: 0.78rem;
@@ -371,14 +369,14 @@
 		width: 120px;
 		height: 18px;
 		border-radius: 9px;
-		background: var(--sn-gray-100);
+		background: var(--bar-track);
 		overflow: hidden;
 		vertical-align: middle;
 	}
 	.att .fill {
 		position: absolute;
 		inset: 0 auto 0 0;
-		background: #a5d6a7;
+		background: var(--bar-good);
 	}
 	.att .pct {
 		position: relative;

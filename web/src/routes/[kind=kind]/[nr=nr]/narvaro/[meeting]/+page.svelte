@@ -244,9 +244,6 @@
 	.spacer {
 		flex: 1;
 	}
-	.btn.danger {
-		color: var(--sn-red);
-	}
 	.bar {
 		position: sticky;
 		top: 0;
@@ -340,7 +337,7 @@
 	.present .mark {
 		background: var(--sn-green);
 		border-color: var(--sn-green);
-		color: #fff;
+		color: var(--on-green);
 	}
 	.absent .mark {
 		color: var(--badge-red-text);

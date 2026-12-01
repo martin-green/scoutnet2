@@ -1,0 +1,93 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scoutnet2
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: scoutnet2
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: scoutnet2
+    spec:
+      containers:
+        - name: scoutnet2
+          # Bild och version sätts i kustomization.yaml (images).
+          image: scoutnet2
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8090
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: scoutnet2-db
+                  key: password
+            - name: DATABASE_URL
+              value: postgres://scoutnet2:$(DB_PASSWORD)@postgres:5432/scoutnet2
+            - name: SN_PUBLIC_URL
+              value: https://scoutnet2.app.ws.scouterna.net
+            - name: SN_COOKIE_SECURE
+              value: "true"
+            # Publik demo med syntetisk data: vem som helst kan välja en persona. Aldrig med riktiga uppgifter.
+            - name: SN_DEV_LOGIN
+              value: "true"
+            - name: SN_OIDC_ISSUER
+              value: ""
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          # Liveness rör inte databasen: ett databasavbrott ska ta appen ur trafik, inte starta om den.
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 20
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: scoutnet2
+spec:
+  selector:
+    app.kubernetes.io/name: scoutnet2
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: scoutnet2
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    acme.cert-manager.io/http01-ingress-class: traefik
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: scoutnet2.app.ws.scouterna.net
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: scoutnet2
+                port:
+                  name: http
+  tls:
+    - secretName: scoutnet2-tls
+      hosts:
+        - scoutnet2.app.ws.scouterna.net

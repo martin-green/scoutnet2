@@ -222,7 +222,7 @@
 	}
 	fieldset {
 		border: 1px solid var(--border);
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius-control);
 		padding: var(--space-2) var(--space-3);
 		width: 100%;
 		box-sizing: border-box;
@@ -275,7 +275,7 @@
 	pre {
 		background: var(--sn-gray-100);
 		padding: var(--space-2) var(--space-3);
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius-control);
 		overflow-x: auto;
 		font-size: 0.82rem;
 	}
@@ -285,7 +285,7 @@
 	.warn {
 		background: var(--sn-accent-50);
 		padding: var(--space-2) var(--space-3);
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius-control);
 		margin: 0;
 	}
 	.error {

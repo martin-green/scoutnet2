@@ -1,0 +1,15 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: scoutnet2
+resources:
+  - postgres.yaml
+  - app.yaml
+  - seed-job.yaml
+# Manifesten använder bildnamnet "scoutnet2". Här bestäms vilken bild och version som körs.
+# Sätt en commit (taggen som workflowen Image pushar) så rullas den nya versionen ut vid apply:
+#   cd deploy/k8s && kustomize edit set image scoutnet2=ghcr.io/scouterna/scoutnet2:<sha>
+#   kubectl apply -k deploy/k8s
+images:
+  - name: scoutnet2
+    newName: ghcr.io/scouterna/scoutnet2
+    newTag: main

@@ -2,6 +2,7 @@
 
 > Kunskapsunderlag för projektet "Scoutnet 2". Sammanställt 2026-10-16.
 > Uppdaterad samma dag efter genomgång av **produktion** (scoutnet.se). Staging (demo2.custard.no) kör en äldre version.
+> Kompletterad 2026-10-25 med en genomgång av arrangemang i produktion (8.5).
 > Implementationsplanen finns i [02-plan.md](./02-plan.md).
 
 ## Innehåll
@@ -15,6 +16,7 @@
 7. [Roller och behörigheter](#7-roller-och-behörigheter)
 8. [Funktionsinventering](#8-funktionsinventering)
    - [8.4 Produktion: Scoutnet version 5 och admin](#84-produktion-scoutnet-version-5-och-admin)
+   - [8.5 Arrangemang i produktion](#85-arrangemang-i-produktion)
 9. [Befintliga API:er](#9-befintliga-apier)
 10. [Ekosystemet runt Scoutnet](#10-ekosystemet-runt-scoutnet)
 11. [Skojjt – närvaroregistrering](#11-skojjt--närvaroregistrering)
@@ -281,6 +283,48 @@ Genomgången gjordes med en kårfunktionärs behörighet och var bara läsande. 
 
 **Skillnader mot staging (4.24.2):** v5 är huvudgränssnittet och har märkestagning, möten med ja/nej-anmälan, DAK-flagga, återkommande arrangemang, digitalt medlemskort, loggbok, rabatter, 2FA och mötesinformation per avdelning. Sessionscookien har skyddsflaggor på v5-inloggningen. Avdelningstyperna har nya namn, och endpointen för resurser har tillkommit. Superadmin-funktionerna (Ekonomi, Administration) kunde bara studeras på staging.
 
+### 8.5 Arrangemang i produktion
+
+Genomgången gjordes 2026-10-25 som ledare i en kår i Göteborg och var bara läsande. Antalen gäller det den användaren ser.
+
+**Två listor för samma sak**
+
+| | v5 (`/f/projects`) | Admin (`/activities`) |
+|---|---|---|
+| Standardvy | 30 kommande arrangemang skickas till webbläsaren, men bara 7 visas. Resten döljs av standardfiltret. | "Tillgängliga arrangemang": 42 rader från 19 arrangörer. 13 av dem är redan avslutade (sommarläger, Jamboree26). Ytterligare 127 rader ligger dolda i samma sida. |
+| Fler | Filter på typ, lämplig för, år från och till (rullistor som går tillbaka till 1906), arrangörsnivå, anmälningsstatus och organisation | Kryssrutan "Inkludera alla tillgängliga (mindre relevanta) arrangemang" ger 553 + 839 rader från flera hundra arrangörer på en sida (1,3 MB HTML). Valet sparas per användare. |
+| Tidigare | Årsfiltret | Fliken "Tidigare arrangemang": 1 166 rader från 473 arrangörer i en tabell |
+| Sök | Ingen fritextsökning | Den globala sökrutan hittar ett arrangemang om man vet vad det heter |
+| Mina anmälningar | Ingen egen vy. Kortet visar "Du är anmäld!" om man hittar det. | Mina sidor → fliken Arrangemang: "Mina kommande arrangemang" och "Arrangemang som jag deltagit i". I listan över tillgängliga arrangemang har alla rader knappen "Anmälan", även de man redan är anmäld till. |
+
+**Iakttagelser**
+
+1. **Listan utgår från vem som får anmäla sig, inte från vad som är relevant.** En ledare i Göteborg får ledarkurser i Umeå, Boden, Åre och Stockholm och hajker för avdelningar i andra kårer. Avdelningar visas bara med namn ("Äventyrare", "Spårarna", "Rovdjuren") utan kår, så det går inte att se vems hajken är. Det finns inget filter på plats eller avstånd.
+2. **Det man är anmäld till kan vara dolt.** I v5 är standardfiltret *Organisation: Scouterna*. Kurser från Scouternas folkhögskola (de regionala utbildningsgrupperna) hör till en annan "organisation" i trädet och döljs, även en kurs som användaren är anmäld till. Väljer man *Anmälningsstatus: Registrerad* blir listan tom tills man också ändrar organisation till *Alla*. Begreppet "organisation" (Scouterna, Scouternas folkhögskola, Gäster, Övriga scoutföreningar) är internt och säger inget för en medlem.
+3. **Gränssnitten visar olika urval.** Admin visar avslutade arrangemang som "tillgängliga" och har en workshop under "Mina kommande arrangemang" som inte finns i v5-listan.
+4. **En kurshelg med många kurser är fritext.** En helg med sex pass och ett tjugotal kurser beskrivs i en text på cirka 20 000 tecken: schema, kursbeskrivningar, priser, tillval och avbokningsregler. Tidigare år lades kurserna i varje pass upp som egna arrangemang ("… pass 3") bredvid huvudarrangemanget. Datumen blir ibland fel, till exempel ett pass som slutar ett år efter att det börjar. Samma återkommande kurshelg har typen *Arrangemang* ett år och *Kurs* ett annat. Priserna finns både i texten och som strukturerade avgifter.
+5. **Avanmälan sker med e-post** till två adresser. Det finns ingen självservice och inga avbokningsregler som data.
+6. **Möten är arrangemang.** Avdelningar lägger upp sina möten som arrangemang av typen *Möte* med "Kommer du? Ja/Nej" och "Registrera närvaro". Varje möte får arrangemangsfält som avgift (0 kr), sista anmälningsdag och arrangör. Det leder till:
+   - möten i samma lista som nationella arrangemang (när årsfiltret används)
+   - dubbletter (två identiska möten med samma namn, datum och deltagare)
+   - att typen används till annat, till exempel ett "möte" som varar hela året och fungerar som lista över distriktsaktiva
+   - att mötena inte syns under "Mina arrangemang"
+   - att mötessidan visar alla deltagares telefon och e-post direkt i deltagarlistan
+7. **Teknik:** v5 skickar alla arrangemang till webbläsaren och filtrerar genom att dölja element. Varje kort finns två gånger (mobil och dator). Admin skickar hela tabeller utan sidindelning. Svarstiderna finns i 13.2.
+
+**Följder för Scoutnet 2**
+
+- **Ett gränssnitt med tre ingångar:**
+  - *Mina:* anmäld, väntelista, obetalt och uppdrag som funktionär
+  - *För dig:* arrangörer i min kedja (kår, distrikt, region, förbund), öppna för anmälan, lämpliga för mina roller och min ålder, nära mig
+  - *Alla:* fritext, datum, typ, målgrupp, arrangör och avstånd
+- **Status på varje rad:** anmäld, väntelista, obetald, "anmälan stänger om 3 dagar" och fullt.
+- **Möten hör till närvaron**, inte till arrangemangen (planen 10.2). De syns i avdelningens terminsplan och i Min sida och kalendern, aldrig i arrangemangslistan. Ett läger kan ge närvaro, men ett möte är inte ett arrangemang.
+- **Program som data:** ett arrangemang har pass och programpunkter med kapacitet, målgrupp och kursledare. Deltagaren väljer i anmälan. Schema och priser visas från data, inte från fritext.
+- **Avanmälan som självservice** med avbokningsregler som data (datum och andel av avgiften).
+- **Arrangören visas med sammanhang**, till exempel "Spårarna, Brownsea Island scoutkår" eller "Västra regionala utbildningsgruppen, Scouternas folkhögskola". Folkhögskolan är en arrangör, inte ett filter som döljer kurser.
+- **Filtrering, sortering och sidindelning i databasen** med samma frågespråk som övriga listor (planen 6.1).
+
 ## 9. Befintliga API:er
 
 ### 9.1 "Body API" (maskin till maskin)
@@ -387,6 +431,7 @@ Genomgången gjordes med en kårfunktionärs behörighet och var bara läsande. 
 8. BBCode, föråldrade kontroller och en supportwidget som täcker innehåll.
 9. **Två gränssnitt i produktion:** v5 och admin har olika design och navigering. Ofta länkar v5 vidare till admin (`/me#…`, `/organisation/…/home`) för funktioner som saknas i v5, till exempel märkesöversikt, CV, medlemshantering och rapporter.
 10. **Närvaro i v5** bygger på arrangemang av typen "Möte" med ja/nej-anmälan. Det finns ingen egen terminsvy per avdelning (jämför Skojjt).
+11. **Arrangemang är svåra att hitta.** Två listor med olika urval, inget urval efter relevans och ingen fritextsökning i v5. Standardfiltret kan dölja det man själv är anmäld till. Se 8.5.
 
 ### 13.2 Prestanda
 
@@ -398,6 +443,8 @@ Mätt med Navigation Timing (TTFB, serverns svarstid) och en inloggad användare
 | Admin kårsida (`/organisation/group/home/{id}`) | **2,3 s** (47 kB) | cirka 1,9 s |
 | Admin Min sida (`/me`) | **2,7 s** | – |
 | Admin arrangemang | 1,1 s | – |
+| Admin arrangemang, alla tillgängliga | 2,4 s, 1,3 MB | – |
+| v5 arrangemang (`/f/projects`) | 1,7 s (181 kB HTML) | – |
 | Medlemslista (AJAX, 266 medlemmar) | 0,57 s, 668 kB | – |
 | v5 startsida och profil | 0,3–0,4 s | – |
 | v5 medlemskap (fakturor) | 0,9 s | – |

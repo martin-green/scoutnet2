@@ -197,7 +197,7 @@
 		margin: 0 0 var(--space-2);
 		padding: var(--space-2) var(--space-3);
 		background: var(--sn-accent-50);
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius-control);
 		font-size: 0.92rem;
 	}
 	.summary.done {
@@ -208,7 +208,7 @@
 		min-height: 0;
 		flex: 1;
 		border: 1px solid var(--border);
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius-control);
 	}
 	table {
 		width: 100%;

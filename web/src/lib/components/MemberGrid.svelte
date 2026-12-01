@@ -629,7 +629,7 @@
 		margin: 0 var(--space-4) var(--space-3);
 		padding: var(--space-2) var(--space-3);
 		background: var(--sn-accent-50);
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius-control);
 		font-size: 0.88rem;
 	}
 	.notice.error {
@@ -720,7 +720,7 @@
 		padding: var(--space-2) var(--space-3);
 		background: var(--sn-blue-50);
 		border: 1px solid var(--sn-blue-100);
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius-control);
 		font-size: 0.9rem;
 	}
 	.link {
@@ -743,7 +743,7 @@
 		width: 90px;
 		height: 18px;
 		border-radius: 9px;
-		background: var(--sn-gray-100);
+		background: var(--bar-track);
 		overflow: hidden;
 		vertical-align: middle;
 	}
@@ -752,13 +752,13 @@
 		inset: 0 auto 0 0;
 	}
 	.att.good .bar {
-		background: #a5d6a7;
+		background: var(--bar-good);
 	}
 	.att.ok .bar {
-		background: #ffe082;
+		background: var(--bar-ok);
 	}
 	.att.low .bar {
-		background: #ef9a9a;
+		background: var(--bar-low);
 	}
 	.att .pct {
 		position: relative;

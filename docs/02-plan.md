@@ -2,7 +2,12 @@
 
 > Ett modernt, API-först medlemssystem för Scouterna, skrivet i Rust.
 > Bygger på analysen i [01-analys-av-scoutnet.md](./01-analys-av-scoutnet.md).
-> Version 0.8, 2026-10-23. Ett levande dokument där beslut dokumenteras som ADR:er i `docs/adr/`.
+> Version 0.9, 2026-10-25. Ett levande dokument där beslut dokumenteras som ADR:er i `docs/adr/`.
+>
+> **Ändringar i 0.9:**
+> - Nytt avsnitt 9.6 om att hitta arrangemang, efter en genomgång av arrangemangen i produktion ([analysen 8.5](./01-analys-av-scoutnet.md#85-arrangemang-i-produktion)): en lista med flikarna Mina, För dig och Alla, status på varje rad, program (pass och kurser) som data och avanmälan som självservice. Designsystem är nu 9.7.
+> - Möten är egna objekt i närvaron och inte arrangemang (10.2). Dagens möten migreras som möten (12.4).
+> - Nytt mål: hitta ett arrangemang man är anmäld till på under 10 s (1).
 >
 > **Ändringar i 0.8:**
 > - Nytt avsnitt 7.7 med lärdomar från **PHP2Shell** (CVE-2026-109618 och CVE-2026-109619): minnessäker Rust hela vägen ner, gränser för storlek, tid och samtidighet innan något tolkas, kontroll av inloggning före tolkning, farliga filer i en egen process, begränsad skada, upptäckt och patchning inom 24 timmar.
@@ -100,7 +105,7 @@ Uppskattad tid är **24–30 månader** till full ersättning med ett kärnteam 
 | Skalbarhet | 1 000 samtidiga användare normalt och 10 000 vid toppar (terminsstart, lägeranmälan) utan försämring | Lasttest (k6/Goose) |
 | Tillgänglighet (drift) | 99,9 % per månad, RPO ≤ 5 min, RTO ≤ 4 h | Uptime-mätning, återställningsövningar |
 | Säkerhet | OWASP ASVS nivå 2 (nivå 3 för autentisering, sessioner och åtkomstkontroll). Inga kritiska eller höga fynd vid extern pentest före go-live. | Pentest, CI-grindar |
-| Användbarhet | SUS > 75. Registrera närvaro för ett möte < 30 s. Ta in ny medlem från väntelistan < 1 min. | Användartester per fas |
+| Användbarhet | SUS > 75. Registrera närvaro för ett möte < 30 s. Ta in ny medlem från väntelistan < 1 min. Hitta ett arrangemang man är anmäld till < 10 s. | Användartester per fas |
 | Tillgänglighet (a11y) | WCAG 2.2 AA | axe i CI, manuell granskning |
 | Självservice | −50 % supportärenden om "kan inte lägga till/ta bort scout", "glömt lösenord" och "dubbletter" | Freshdesk-statistik |
 | API | 100 % av UI-funktionerna tillgängliga via publikt dokumenterat API. Sandbox finns. | Kontraktstester |
@@ -127,7 +132,7 @@ Uppskattad tid är **24–30 månader** till full ersättning med ett kärnteam 
 | Inloggning | Eget formulär (e-post, personnummer eller medlemsnummer plus lösenord), frivillig 2FA. ScoutID (Keycloak sedan oktober 2026) används för *andra* tjänster och verifierar lösenord mot Scoutnet. | **Endast ScoutID** (OIDC). MFA-krav per roll via `acr`, och step-up för känsliga åtgärder. Passkeys och BankID i ScoutID. | 1 |
 | Organisationsträd | 10 bodytyper, rollarv via "kopiera roll" | Samma typer i ett `ltree`-träd. Roller har explicit räckvidd (enhet eller enhet + under). | 1 |
 | Behörighet | ~50 nycklar, roller per kontext (78 valbara roller på kårnivå) | Cedar-policyer, fältklasser, RLS som extra skydd, förklarbar åtkomst ("varför ser jag detta?") | 1 |
-| Närvaro | v5: arrangemang av typen "Möte" med ja/nej-anmälan, återkommande tillfällen och DAK-flagga. Mötesinformation per avdelning. Skojjt separat. | Inbyggt: terminsplanering per avdelning, möten, läger, RSVP, offline-PWA, flera möten per dag | 2 |
+| Närvaro | v5: arrangemang av typen "Möte" med ja/nej-anmälan, återkommande tillfällen och DAK-flagga. Mötesinformation per avdelning. Skojjt separat. | Inbyggt: terminsplanering per avdelning, möten, läger, RSVP, offline-PWA, flera möten per dag. Möten är egna objekt och inte arrangemang. | 2 |
 | Bidragsunderlag | DAK-export (v5), Skojjt-exporter | Regelmotor per kommun och år, DAK, Excel-mallar, CSV, lägerbidrag, Sensus, MUCF | 2 och 4 |
 | Medlemsregister | Profil (v5 och admin), anhöriga som platta fält, språk, SPAR-samtycke | Person, konto och vårdnadshavarrelationer, hushåll, temporala medlemskap | 3 |
 | Digitalt medlemskort, intyg och förmåner | v5: digitalt kort per kår, medlemsintyg (PDF), "Mina rabatter" | Behålls: signerat kort (QR, verifierbart offline, kan läggas i Wallet), intyg och förmåner | 3 |
@@ -140,7 +145,7 @@ Uppskattad tid är **24–30 månader** till full ersättning med ett kärnteam 
 | E-postlistor och utskick | Mailman-listor med slumpade adresser (används även som API-urval för Google-synk), utskick bara som ren text, SMS-leverantörer | Standardlistor per avdelning, listor från medlemslistans filter med vårdnadshavare som egen målgrupp, adresser som går att komma ihåg med kontroll av avsändaren, utskick med formatering och bilagor via EU-leverantör med arkiv för mottagarna, studsar, synk till Google Workspace och M365, SMS ([plan](./moduler/epostlistor.md)) | 3 |
 | Ekonomi | Terminsfakturering, 4 metoder, OCR, återbetalning, Hogia/Visma/Itella, knapp för Fritidskortet vid fakturan | Kansliets omgångar med brytdatum och förhandsgranskning, versionerade avgiftsregler, returpost som skannas in, BgMax/OCR, e-faktura/Kivra, Swish, Fritidskortet (del- eller helbetalning från staten, regler per år, återbetalning till Fritidskortet), SIE4, automatisk avräkning till kår och distrikt ([plan](./moduler/fakturering.md)) | 4 |
 | Statsbidrag | Plugin | Kontroll av regler under hösten, låst ögonblicksbild per 31/12, årsmöten i mobilen med protokoll, förifylld ansökan med godkännande via ScoutID, revision och utbetalning ([plan](./moduler/statsbidrag.md)) | 4 |
-| Arrangemang och kurser | Formulärbyggare, avgifter, incheckning, mallar, återkommande arrangemang (v5) | Samma kapacitet plus Swish-betalning, väntelista per arrangemang, QR-incheckning och kursflöde för Folkhögskolan | 5 |
+| Arrangemang och kurser | Formulärbyggare, avgifter, incheckning, mallar, återkommande arrangemang (v5). Två listor (v5 och admin) med olika urval och utan urval efter relevans. Kurshelger beskrivs i fritext. Avanmälan via e-post. | En lista med flikarna Mina, För dig och Alla och status på varje rad (9.6). Program (pass och kurser) som data, avanmälan som självservice med avbokningsregler. Samma kapacitet som idag plus Swish-betalning, väntelista per arrangemang, QR-incheckning och kursflöde för Folkhögskolan. | 5 |
 | Märken, utmärkelser och CV | Admin-katalog, v5-märkestagning, loggbok | Gemensam märkeskatalog med delmoment (scout eller ledare), översikt per avdelning, CV från kurser | 5 |
 | Arkiv, enkäter, resurser | Grundläggande | Fas 5+ efter behovsanalys. Arkiv kan ersättas av Scouternas M365 eller Google. | 5+ |
 | API | Nyckel per endpoint, URL-nycklar, odokumenterat | OAuth2 via ScoutID (client credentials med scopes), webhooks, händelseflöde, sandbox och SDK:er | 1 och framåt |
@@ -652,7 +657,7 @@ Det visar varför granskningen måste köras hela tiden, och inte bara när ett 
 - **"Min sida"** för medlemmar och vårdnadshavare:
   - Mina scouter (barn)
   - Kalender och närvaro (anmäla förhinder)
-  - Arrangemang
+  - Mina arrangemang med status (anmäld, väntelista, obetald), även för barnen (9.6)
   - Fakturor och betalning
   - Märken
   - Integritet och samtycken
@@ -716,7 +721,24 @@ Dagens organisationsöversikt i Scoutnet är ett filträd (förbund → distrikt
 - Filter, sortering och läge finns i adressen, så att vyn kan delas och sparas.
 - Behörighet som överallt: man ser bara delträd där man har en roll, och personer bara med `members.read`.
 
-### 9.6 Designsystem
+### 9.6 Hitta arrangemang
+
+Idag finns två arrangemangslistor med olika urval. Listorna utgår från vem som får anmäla sig, inte från vad som är relevant, och standardfiltret kan dölja det man själv är anmäld till ([analysen 8.5](./01-analys-av-scoutnet.md#85-arrangemang-i-produktion)). Scoutnet 2 har en lista (`/arrangemang`) med tre flikar:
+
+| Flik | Innehåll |
+|---|---|
+| **Mina** (visas först om man har något) | Det jag är anmäld till, står på väntelista för, inte har betalat eller är funktionär i, även för mina barn. Tidigare arrangemang finns under "Tidigare". |
+| **För dig** | Arrangemang som är öppna för anmälan och där arrangören finns i min kedja (min kår, mitt distrikt, min region och förbundet), eller som riktar sig till mina roller, till exempel ledarkurser för avdelningsledare. Sorteras på datum. |
+| **Alla** | Alla arrangemang jag får se, med fritextsökning och filter på datum, typ, målgrupp, arrangör och avstånd. Samma datagrid som övriga listor (9.3). |
+
+- **Status på varje rad:** anmäld, väntelista, obetald, "anmälan stänger om 3 dagar" och fullt. Knappen säger vad som går att göra: *Anmäl*, *Ändra anmälan* eller *Avanmäl*.
+- **Arrangören visas med sammanhang**, till exempel "Spårarna, Brownsea Island scoutkår" eller "Västra regionala utbildningsgruppen, Scouternas folkhögskola". Scouternas folkhögskola är en arrangör bland andra, inte ett filter.
+- **Program som data:** ett arrangemang kan ha pass och programpunkter (kurser, workshoppar) med tid, kapacitet, målgrupp och kursledare. Deltagaren väljer programpunkter i anmälan. Schema och priser visas från data i stället för från en lång fritext.
+- **Avanmälan som självservice** med avbokningsregler som data, till exempel "efter 5 december: 50 % av avgiften". Arrangören får en händelse, och platsen går till väntelistan.
+- **Möten är inte arrangemang.** Avdelningens möten finns i närvaron (10.2) och syns i terminsplanen, på Min sida och i kalendern, aldrig i arrangemangslistan.
+- Avslutade arrangemang visas aldrig som tillgängliga. Filtrering, sortering och sidindelning sker i databasen (6.1).
+
+### 9.7 Designsystem
 
 - Baseras på Scouternas grafiska profil: designtokens för färg, typografi och avstånd, mörkt läge.
 - Komponentbibliotek med dokumentation (Storybook/Histoire) och tillgänglighet inbyggd: tangentbordsnavigering, fokusindikering, ARIA och kontrast.
@@ -746,6 +768,7 @@ Ersätta Skojjt (v1 och v2) och v5-närvaron med en inbyggd modul som har minst 
   - realtidssynk mellan ledare
   - offline
 - **RSVP:** vårdnadshavare och scouter kan anmäla förhinder i förväg via Min sida eller app.
+- **Möten är egna objekt, inte arrangemang** som idag ([analysen 8.5](./01-analys-av-scoutnet.md#85-arrangemang-i-produktion)). Ett möte har avdelning, tid, plats och närvaro, men ingen avgift, anmälningsfrist eller formulär. Det syns i terminsplanen, på Min sida och i kalendern, inte i arrangemangslistan.
 - **Avdelningar som inte finns i organisationsträdet** (tillfälliga grupper) stöds som lokala grupper, med tydlig markering.
 - **Läger kopplade till arrangemang:**
   - arrangemangets deltagare och dagar ger närvaro direkt
@@ -841,6 +864,7 @@ Undvik avgiftsfönstren (januari, juli–augusti), terminsfakturering och **ögo
   - 8 personstatusar plus membership-status mappas till den nya statusmodellen
   - 4 faktureringsmetoder blir strategier
   - Anhörig 1/2 blir vårdnadshavarkontakter, som bjuds in till konton efter migreringen
+  - arrangemang av typen "Möte" blir möten i närvaron. Dubbletter slås ihop, och "möten" som egentligen är listor (till exempel ett som varar hela året) granskas för hand.
 - **Återställningsplan:** gamla systemet hålls skrivbart tills avstämningen är godkänd, med en tydlig gräns för om eller när återgång sker.
 
 ### 12.5 Konton och lösenord (ScoutID tar över lösenorden)
@@ -939,6 +963,7 @@ gantt
 ### Fas 5 – Arrangemang och utbildning (8 mån)
 
 - Arrangemang med mallar, formulärbyggare (versionerade scheman, villkor), avgifter, tillval, kupongkoder, kapacitet och väntelista, Swish samt QR-incheckning.
+- Arrangemangslistan med flikarna Mina, För dig och Alla (9.6), program med pass och kurser som data och avanmälan som självservice med avbokningsregler.
 - Kursflödet för Folkhögskolan (kursteam, katalogpublicering, intyg, CV och uppföljningssamtal).
 - Märken och utmärkelser (katalog, märkestagning, översikter).
 - Lasttest för stora arrangemang (Jamboree-scenario).

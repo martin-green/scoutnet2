@@ -37,7 +37,30 @@ async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Stänger ned vid Ctrl-C och vid SIGTERM. Kubernetes och Docker skickar SIGTERM, och i containern
+/// är servern PID 1: utan egen hanterare ignoreras signalen och podden dödas först efter grace period.
 async fn shutdown() {
-    let _ = tokio::signal::ctrl_c().await;
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+    #[cfg(unix)]
+    let terminate = async {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut sigterm) => {
+                sigterm.recv().await;
+            }
+            Err(e) => {
+                tracing::warn!("kan inte lyssna på SIGTERM: {e}");
+                std::future::pending::<()>().await;
+            }
+        }
+    };
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+
+    tokio::select! {
+        () = ctrl_c => {}
+        () = terminate => {}
+    }
     tracing::info!("stänger ned");
 }

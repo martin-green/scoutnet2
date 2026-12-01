@@ -60,12 +60,12 @@
 
 <main class="login">
 	<section class="hero">
-		<img class="hero-logo" src="/brand/scouterna_tagline_white_RGB.svg" alt="Scouterna" />
+		<img class="hero-logo" src="/brand/scouterna_staplad_dis.svg" alt="Scouterna" />
 		<h1>Scoutnet <span>2</span></h1>
 		<p>Prototyp av ett nytt medlemssystem för Scouterna. Snabbt, säkert och byggt API-först.</p>
 	</section>
 
-	<section class="card panel">
+	<section class="panel">
 		{#if loginError}<p class="error" role="alert">{loginError}</p>{/if}
 		{#if config?.scoutid}
 			<a class="btn primary scoutid" href={scoutidHref}>Logga in med ScoutID</a>
@@ -113,31 +113,46 @@
 		align-items: center;
 		gap: var(--space-6);
 		padding: var(--space-6);
-		background: linear-gradient(135deg, var(--sn-blue-900), var(--sn-blue-600));
+		/* Stora färgfält i Scoutblå enligt profilen. */
+		background: var(--color-bg-inverse);
 	}
 	.hero {
-		color: #fff;
+		color: var(--on-brand);
 		max-width: 520px;
 		justify-self: end;
 	}
 	.hero-logo {
-		width: min(360px, 80%);
+		width: min(320px, 80%);
 		height: auto;
 		margin-bottom: var(--space-5);
 	}
 	.hero h1 {
 		font-size: 3rem;
+		color: var(--on-brand);
 	}
 	.hero h1 span {
-		color: var(--sn-accent);
+		color: var(--color-brand-gul);
 	}
 	.hero p {
 		font-size: 1.2rem;
-		color: #dbe8f6;
+		color: var(--on-brand-muted);
 	}
+	/* Panelen har profilens klippta form (som popupen i guidens webbexempel). Formen ritas på
+	   ::before så att fokusramar inuti inte klipps. */
 	.panel {
+		position: relative;
+		isolation: isolate;
 		max-width: 520px;
 		width: 100%;
+		padding: var(--space-6) var(--space-5);
+	}
+	.panel::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		background: var(--bg);
+		clip-path: var(--cut-panel);
 	}
 	.scoutid {
 		width: 100%;
@@ -169,7 +184,7 @@
 		text-align: left;
 		padding: 10px 12px;
 		border: 1px solid var(--border);
-		border-radius: var(--radius-sm);
+		border-radius: var(--radius-control);
 		background: var(--surface);
 		cursor: pointer;
 	}

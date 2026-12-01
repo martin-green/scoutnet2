@@ -63,6 +63,13 @@ impl AppState {
     }
 }
 
+/// Liveness: svarar så länge processen kan ta emot anrop. Rör inte databasen, så att ett
+/// avbrott i databasen inte får Kubernetes att starta om appen.
+async fn livez() -> &'static str {
+    "ok"
+}
+
+/// Readiness: kontrollerar också databasen.
 async fn healthz(axum::extract::State(state): axum::extract::State<AppState>) -> impl IntoResponse {
     match sqlx::query("SELECT 1").execute(&state.db).await {
         Ok(_) => (StatusCode::OK, "ok"),
@@ -106,6 +113,7 @@ pub fn app(state: &AppState) -> Router {
         .merge(oidc::router())
         .layer(middleware::from_fn(csrf_guard))
         .layer(SetResponseHeaderLayer::overriding(header::CACHE_CONTROL, HeaderValue::from_static("no-store")))
+        .route("/livez", get(livez))
         .route("/healthz", get(healthz))
         .route("/openapi.json", get(openapi_json))
         .with_state(state.clone());

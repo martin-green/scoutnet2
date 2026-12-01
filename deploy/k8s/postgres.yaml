@@ -1,0 +1,74 @@
+# Databasen ligger på en PersistentVolumeClaim (klustrets standard-StorageClass) och finns kvar när podden startas om.
+# Med emptyDir blev databasen tom vid omstart, medan appen redan hade migrerat och fortsatte svara 500.
+# Lösenordet skapas för hand: kubectl -n scoutnet2 create secret generic scoutnet2-db --from-literal=password=<hex>
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:18
+          ports:
+            - name: pg
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: scoutnet2
+            - name: POSTGRES_DB
+              value: scoutnet2
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: scoutnet2-db
+                  key: password
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "scoutnet2", "-d", "scoutnet2"]
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: postgres-data
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector:
+    app.kubernetes.io/name: postgres
+  ports:
+    - name: pg
+      port: 5432
+      targetPort: pg

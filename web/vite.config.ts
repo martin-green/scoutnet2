@@ -20,7 +20,9 @@ export default defineConfig({
 				directives: {
 					'default-src': ['self'],
 					'script-src': ['self'],
-					'style-src': ['self', 'unsafe-inline'],
+					// Typsnitten kommer från Scouternas CDN (stilmall och woff2-filer).
+					'style-src': ['self', 'unsafe-inline', 'https://cdn.scouterna.net'],
+					'font-src': ['self', 'https://cdn.scouterna.net'],
 					'img-src': ['self', 'data:'],
 					'connect-src': ['self'],
 					'object-src': ['none'],

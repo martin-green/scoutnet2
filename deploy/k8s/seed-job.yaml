@@ -1,0 +1,31 @@
+# Seed tömmer all data (TRUNCATE). Kör bara på en ny eller tom databas: kubectl -n scoutnet2 delete job seed; kubectl apply -k deploy/k8s
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seed
+spec:
+  backoffLimit: 20
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: seed
+          # Fast bildnamn, inte "scoutnet2" som kustomization byter version på: en Jobs pod-mall
+          # kan inte ändras, så apply med ny version skulle annars misslyckas.
+          image: ghcr.io/scouterna/scoutnet2:main
+          imagePullPolicy: Always
+          command: ["/app/seed"]
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: scoutnet2-db
+                  key: password
+            - name: DATABASE_URL
+              value: postgres://scoutnet2:$(DB_PASSWORD)@postgres:5432/scoutnet2
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
