@@ -84,7 +84,7 @@
 		{#each person?.module_tabs ?? [] as t (t.module + t.key)}
 			{@const load = personTab(t.module)}
 			{#if load}
-				<section class="card">
+				<section class="card wide">
 					{#await load() then mod}
 						<mod.default personId={session.me.person_id} tab={t.key} />
 					{/await}
@@ -113,6 +113,10 @@
 	}
 	dd {
 		margin: 0;
+	}
+	/* Modulernas kort (t.ex. kartan i Märken) tar hela bredden. */
+	.wide {
+		grid-column: 1 / -1;
 	}
 	.sub {
 		font-size: 1rem;

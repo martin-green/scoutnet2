@@ -366,7 +366,7 @@ st, kb, _ = call(kar, "GET", f"/v1/bodies/{key}")
 check(st == 200 and [n["segment"] for n in kb["nav"]] == ["narvaro", "bidrag", "statistik", "integrationer"],
       "kårens menyval kommer från modulerna")
 _, lb, _ = call(leader, "GET", f"/v1/bodies/{tkey}")
-check([n["segment"] for n in lb["nav"]] == ["narvaro", "bidrag", "statistik"],
+check([n["segment"] for n in lb["nav"]] == ["narvaro", "bidrag", "marken", "statistik"],
       "avdelningsledaren ser bara modulerna hen har behörighet till")
 check(call(reg, "PUT", f"/v1/bodies/{key}/modules/grants", {"enabled": False}, csrf)[0] == 403,
       "registrerare får inte välja moduler (403)")
@@ -519,6 +519,71 @@ check(call(reg, "DELETE", f"/v1/webhooks/{wh['info']['id']}", None, csrf)[0] == 
       and call(reg, "GET", f"/v1/bodies/{key}/webhooks")[2] is not None
       and not call(reg, "GET", f"/v1/bodies/{key}/webhooks")[1]["endpoints"], "webhook borttagen")
 hook_srv.shutdown()
+
+# Modul Märken och programmet (docs/moduler/marken.md)
+st, prog, _ = call(leader, "GET", f"/v1/bodies/{tkey}/program")
+pmap = prog["map"]
+steps_by_id = {x["id"]: x for x in pmap["steps"]} if pmap else {}
+check(st == 200 and pmap and len(pmap["steps"]) >= 8 and pmap["paths"] and prog["can_write"] and prog["scouts"]
+      and any(m["step_ids"] for m in prog["meetings"]),
+      f"Märken: kartan {pmap and pmap['name']}, {len(prog['scouts'])} scouter, {len(prog['pending'])} väntar på godkännande")
+check(any(t["module"] == "program" for t in call(leader, "GET", f"/v1/people/{prog['scouts'][0]['id']}")[1]["module_tabs"]),
+      "personkortet får fliken Märken")
+# Koppla ett steg till ett möte, och låt närvaron pricka av det via händelsen attendance.recorded.
+att_step = next(x for x in pmap["steps"] if x["completion"] == "attendance")
+target = next(m for m in prog["meetings"] if m["meeting"]["is_past"] and m["meeting"]["present"] > 0)
+mid2 = target["meeting"]["id"]
+_, md2, _ = call(leader, "GET", f"/v1/meetings/{mid2}")
+original = [{"person_id": r["id"], "status": r["status"]} for r in md2["roster"] if r["status"]]
+scouts_at = [r["id"] for r in md2["roster"] if not r["is_leader"]]
+st, tagged, _ = call(leader, "PUT", f"/v1/meetings/{mid2}/program-steps", {"step_ids": target["step_ids"] + [att_step["id"]]}, csrf)
+check(st == 200 and att_step["id"] in tagged["step_ids"], f"mötet {target['meeting']['name']} genomför steget {att_step['name']}")
+call(leader, "PUT", f"/v1/meetings/{mid2}/attendance",
+     {"entries": [{"person_id": r["id"], "status": "present"} for r in md2["roster"]]}, csrf)
+t0 = time.time()
+while time.time() - t0 < 10:
+    _, prog2, _ = call(leader, "GET", f"/v1/bodies/{tkey}/program")
+    have = {sc["id"] for sc in prog2["scouts"] if att_step["id"] in sc["done"]}
+    if all(p in have for p in scouts_at if p in {sc["id"] for sc in prog2["scouts"]}):
+        break
+    time.sleep(0.2)
+check(all(p in have for p in scouts_at if p in {sc["id"] for sc in prog2["scouts"]}),
+      f"närvaron prickar av steget för alla närvarande ({(time.time() - t0) * 1000:.0f} ms via händelsen)")
+call(leader, "PUT", f"/v1/meetings/{mid2}/program-steps", {"step_ids": target["step_ids"]}, csrf)
+call(leader, "PUT", f"/v1/meetings/{mid2}/attendance", {"entries": original}, csrf)
+if prog2["pending"]:
+    pend = prog2["pending"][0]
+    st, prog3, _ = call(leader, "POST", f"/v1/bodies/{tkey}/program/progress",
+                        {"person_ids": [pend["person_id"]], "step_id": pend["step_id"], "action": "approve"}, csrf)
+    sc3 = next(sc for sc in prog3["scouts"] if sc["id"] == pend["person_id"])
+    check(st == 200 and pend["step_id"] in sc3["done"], f"ledaren godkänner {steps_by_id[pend['step_id']]['name']} för {pend['name']}")
+lead_step = next(x for x in pmap["steps"] if x["completion"] == "leader")
+who = next(sc for sc in prog2["scouts"] if lead_step["id"] not in sc["done"] and lead_step["id"] not in sc["pending"])
+st, pc, _ = call(leader, "POST", f"/v1/bodies/{tkey}/program/progress",
+                 {"person_ids": [who["id"]], "step_id": lead_step["id"], "action": "complete"}, csrf)
+st2, pu, _ = call(leader, "POST", f"/v1/bodies/{tkey}/program/progress",
+                  {"person_ids": [who["id"]], "step_id": lead_step["id"], "action": "undo"}, csrf)
+check(st == 200 and lead_step["id"] in next(x for x in pc["scouts"] if x["id"] == who["id"])["done"]
+      and lead_step["id"] not in next(x for x in pu["scouts"] if x["id"] == who["id"])["done"], "pricka av och ångra")
+check(call(leader, "POST", f"/v1/bodies/{tkey}/program/progress",
+           {"person_ids": [person], "step_id": lead_step["id"], "action": "complete"}, csrf)[0] == 400,
+      "bara scouter i avdelningen kan prickas av")
+check(call(reg, "POST", f"/v1/bodies/{tkey}/program/progress",
+           {"person_ids": [who["id"]], "step_id": lead_step["id"], "action": "complete"}, csrf)[0] in (403, 404),
+      "registrerare kan se men inte pricka av")
+me_scout = login("Scout")
+_, sme3, _ = call(me_scout, "GET", "/v1/me")
+st, myp, _ = call(me_scout, "GET", f"/v1/people/{sme3['person_id']}/program")
+openable = [x for x in (myp["open_steps"] or []) if x not in {p["step_id"] for p in myp["progress"]}]
+check(st == 200 and myp["map"] and myp["can_report"] and myp["badges"] and openable,
+      f"scouten ser sin karta: {sum(b['earned'] for b in myp['badges'])} märken, {len(myp['open_steps'])} öppna steg")
+st, rep, _ = call(me_scout, "POST", f"/v1/people/{sme3['person_id']}/program/report", {"step_id": openable[0]}, csrf)
+check(st == 200 and any(p["step_id"] == openable[0] and p["status"] == "pending" and p["source"] == "scout" for p in rep["progress"]),
+      "scouten anmäler ett steg, som väntar på ledaren")
+check(call(me_scout, "POST", f"/v1/people/{person}/program/report", {"step_id": openable[0]}, csrf)[0] in (403, 404),
+      "scouten kan inte anmäla åt någon annan")
+st, wd, _ = call(me_scout, "DELETE", f"/v1/people/{sme3['person_id']}/program/report/{openable[0]}", None, csrf)
+check(st == 200 and not any(p["step_id"] == openable[0] for p in wd["progress"]), "scouten tar tillbaka sin anmälan")
 
 scout = login("Scout")
 st, sme, _ = call(scout, "GET", "/v1/me")

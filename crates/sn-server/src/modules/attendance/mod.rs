@@ -2,6 +2,7 @@
 //!
 //! Andra moduler (t.ex. Bidrag) använder terminshjälparna som exporteras här.
 
+pub mod api;
 pub mod calendar;
 pub mod meetings;
 pub mod person;

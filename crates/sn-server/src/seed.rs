@@ -1591,6 +1591,7 @@ pub async fn run(pool: &PgPool, cfg: &SeedConfig) -> anyhow::Result<SeedSummary>
         b.push_bind(r.id).push_bind(r.person).push_bind(&r.persona);
     });
     realistic_timestamps(&mut tx).await?;
+    crate::modules::program::demo::seed(&mut tx).await?;
     tx.commit().await?;
     sqlx::query("ANALYZE").execute(pool).await?;
 

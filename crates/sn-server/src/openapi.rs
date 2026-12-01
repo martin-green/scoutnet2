@@ -63,3 +63,29 @@ impl Modify for SessionCookie {
             .add_security_scheme("session", SecurityScheme::ApiKey(ApiKey::Cookie(ApiKeyValue::new("sn_session"))));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use super::*;
+
+    /// Delarna slås ihop utan varning, så ett schema med samma namn i kärnan och en modul (eller i två
+    /// moduler) skulle tyst ersätta det andra. Samma namn är bara tillåtet för samma schema.
+    #[test]
+    fn schema_names_do_not_collide_between_core_and_modules() {
+        let mut parts = vec![("kärnan", ApiDoc::openapi())];
+        parts.extend(crate::modules::MODULES.iter().map(|m| (m.manifest().id, m.openapi())));
+        let mut seen: HashMap<String, (&str, serde_json::Value)> = HashMap::new();
+        for (owner, doc) in parts {
+            for (name, schema) in doc.components.map(|c| c.schemas).unwrap_or_default() {
+                let json = serde_json::to_value(&schema).expect("schema");
+                if let Some((other, before)) = seen.get(&name) {
+                    assert_eq!(before, &json, "schemat {name} finns med olika innehåll i {other} och {owner}");
+                } else {
+                    seen.insert(name, (owner, json));
+                }
+            }
+        }
+    }
+}

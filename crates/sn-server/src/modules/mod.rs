@@ -44,6 +44,7 @@ use crate::{
 pub mod attendance;
 pub mod grants;
 pub mod integrations;
+pub mod program;
 pub mod statistics;
 
 // ---------------------------------------------------------------------------------------------
@@ -166,8 +167,13 @@ pub fn module(id: &str) -> Option<&'static dyn Module> {
 }
 
 /// Inbyggda moduler i menyordning. En modul ska stå efter de moduler den beror på.
-pub static MODULES: &[&dyn Module] =
-    &[&attendance::Attendance, &grants::Grants, &statistics::Statistics, &integrations::Integrations];
+pub static MODULES: &[&dyn Module] = &[
+    &attendance::Attendance,
+    &grants::Grants,
+    &program::Program,
+    &statistics::Statistics,
+    &integrations::Integrations,
+];
 
 /// Moduler som planeras men inte finns ännu. De visas i katalogen så att kårer ser vad som kommer.
 static PLANNED: &[Manifest] = &[

@@ -398,6 +398,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/bodies/{id}/program": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Avdelningens karta, scouternas framsteg, väntande godkännanden och terminens möten med steg. */
+        get: operations["get_troop_program"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/program/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prickar av, godkänner eller ångrar ett steg för en eller flera scouter i avdelningen. Kräver `program_write`. */
+        post: operations["post_progress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/bodies/{id}/statistics": {
         parameters: {
             query?: never;
@@ -504,6 +538,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/meetings/{id}/program-steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Kopplar programsteg till ett möte. Närvarande scouter får stegen direkt, och scouter som
+         *     registreras senare får dem när närvaron sparas. Kräver `program_write`.
+         */
+        put: operations["put_meeting_steps"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/modules": {
         parameters: {
             query?: never;
@@ -571,6 +625,57 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/{id}/program": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Personens karta: avprickningar, öppna steg, märken och pjäsens plats. */
+        get: operations["get_person_program"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/{id}/program/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Scouten anmäler själv att ett steg är klart. Ledaren godkänner. Bara för den egna kartan. */
+        post: operations["report_step"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/{id}/program/report/{step}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Scouten tar tillbaka en egen anmälan som ingen ledare har godkänt ännu. */
+        delete: operations["withdraw_report"];
         options?: never;
         head?: never;
         patch?: never;
@@ -780,6 +885,34 @@ export interface components {
          * @enum {string}
          */
         Availability: "available" | "planned";
+        Badge: {
+            color: string;
+            description: string;
+            /** Format: uuid */
+            id: string;
+            key: string;
+            name: string;
+            /**
+             * Format: int32
+             * @description Antal klara steg som krävs för märket.
+             */
+            required: number;
+            /**
+             * Format: int32
+             * @description Antal steg i märket.
+             */
+            step_count: number;
+        };
+        /** @description Ett märkes läge för en scout. */
+        BadgeState: {
+            /** Format: uuid */
+            badge_id: string;
+            /** Format: int32 */
+            done: number;
+            earned: boolean;
+            /** Format: int32 */
+            required: number;
+        };
         BodyChildDto: {
             /** Format: int64 */
             active: number;
@@ -1125,6 +1258,29 @@ export interface components {
             person_id: string;
             roles: components["schemas"]["RoleGrantDto"][];
         };
+        /** @description Ett möte, så som andra moduler ser det. */
+        MeetingBrief: {
+            /**
+             * Format: date
+             * @description Lokalt datum (Europe/Stockholm).
+             */
+            date: string;
+            /** Format: uuid */
+            id: string;
+            is_past: boolean;
+            /** @description `meeting`, `hike`, `camp`, `activity`. */
+            kind: string;
+            name: string;
+            /**
+             * Format: int64
+             * @description Antal närvarande scouter (inte ledare).
+             */
+            present: number;
+            /** @description Lokal starttid `HH:MM`. */
+            time: string;
+            /** Format: uuid */
+            troop_id: string;
+        };
         MeetingDetail: {
             can_write: boolean;
             meeting: components["schemas"]["MeetingDto"];
@@ -1216,6 +1372,13 @@ export interface components {
              * @description 1 = måndag … 7 = söndag.
              */
             weekday: number;
+        };
+        MeetingSteps: {
+            meeting: components["schemas"]["MeetingBrief"];
+            step_ids: string[];
+        };
+        MeetingStepsUpdate: {
+            step_ids: string[];
         };
         MemberPage: {
             items: components["schemas"]["MemberRow"][];
@@ -1393,11 +1556,29 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        PathDto: {
+            /** Format: uuid */
+            from: string;
+            /** Format: uuid */
+            to: string;
+        };
+        PendingItem: {
+            meeting?: string | null;
+            name: string;
+            /** Format: uuid */
+            person_id: string;
+            /** Format: date-time */
+            recorded_at: string;
+            /** @description `attendance` (från ett möte) eller `scout` (scouten har anmält själv). */
+            source: string;
+            /** Format: uuid */
+            step_id: string;
+        };
         /**
          * @description Behörighet. Kärnans och de inbyggda modulernas, se `GET /v1/permissions`.
          * @enum {string}
          */
-        Permission: "body_read" | "members_read" | "members_contact_read" | "personal_read" | "national_id_read" | "members_manage" | "reports_read" | "audit_read" | "economy_read" | "modules_manage" | "attendance_read" | "attendance_write";
+        Permission: "body_read" | "members_read" | "members_contact_read" | "personal_read" | "national_id_read" | "members_manage" | "reports_read" | "audit_read" | "economy_read" | "modules_manage" | "attendance_read" | "attendance_write" | "program_read" | "program_write";
         /** @description En behörighet i katalogen. */
         PermissionInfo: {
             description: string;
@@ -1514,6 +1695,20 @@ export interface components {
             time: string;
             troop: components["schemas"]["BodyRef"];
         };
+        PersonProgram: {
+            badges: components["schemas"]["BadgeState"][];
+            /** @description Personen själv kan anmäla steg som klara. */
+            can_report: boolean;
+            map?: components["schemas"]["ProgramMap"] | null;
+            /** @description Steg som är nästa möjliga på kartan. */
+            open_steps: string[];
+            /**
+             * Format: uuid
+             * @description Steget där pjäsen står.
+             */
+            piece?: string | null;
+            progress: components["schemas"]["Progress"][];
+        };
         /** @description En flik i personkortet för den inloggade. */
         PersonTabDto: {
             key: string;
@@ -1580,10 +1775,55 @@ export interface components {
             status: number;
             title: string;
         };
+        /** @description En karta med märken, steg och vägar. */
+        ProgramMap: {
+            /** @description Bakgrunden som SVG. Ska visas som bild (`<image>`), aldrig infogas i sidan. */
+            background_svg: string;
+            badges: components["schemas"]["Badge"][];
+            description: string;
+            /** Format: int32 */
+            height: number;
+            /** Format: uuid */
+            id: string;
+            key: string;
+            name: string;
+            paths: components["schemas"]["PathDto"][];
+            steps: components["schemas"]["Step"][];
+            /** @description Grenar som använder kartan, t.ex. `aventyrare`. */
+            troop_types: string[];
+            /** Format: int32 */
+            width: number;
+        };
+        /** @description En avprickning för en person. */
+        Progress: {
+            /** Format: uuid */
+            meeting_id?: string | null;
+            /** Format: uuid */
+            person_id: string;
+            /** Format: date-time */
+            recorded_at: string;
+            /** @description `attendance`, `leader` eller `scout`. */
+            source: string;
+            /** @description `done` eller `pending`. */
+            status: string;
+            /** Format: uuid */
+            step_id: string;
+        };
+        ProgressAction: {
+            /** @description `complete` (pricka av), `approve` (godkänn väntande) eller `undo` (ångra). */
+            action: string;
+            person_ids: string[];
+            /** Format: uuid */
+            step_id: string;
+        };
         RefDto: {
             /** Format: uuid */
             id: string;
             name: string;
+        };
+        ReportStep: {
+            /** Format: uuid */
+            step_id: string;
         };
         RoleGrantDto: {
             /** Format: uuid */
@@ -1646,6 +1886,16 @@ export interface components {
             every_seconds: number;
             name: string;
         };
+        ScoutProgress: {
+            /** @description Tagna märken. */
+            badges: string[];
+            done: string[];
+            first_name: string;
+            /** Format: uuid */
+            id: string;
+            last_name: string;
+            pending: string[];
+        };
         SetModule: {
             /** @description `true` eller `false`. `null` tar bort enhetens eget val, så att valet ärvs igen. */
             enabled?: boolean | null;
@@ -1669,6 +1919,21 @@ export interface components {
             troop_types: components["schemas"]["TroopTypeStats"][];
             /** @description Väntelistan per önskad gren. Tom för avdelningar. */
             waiting: components["schemas"]["WaitingStats"][];
+        };
+        Step: {
+            /** Format: uuid */
+            badge_id?: string | null;
+            /** @description `attendance` (närvaro räcker) eller `leader` (ledaren godkänner). */
+            completion: string;
+            description: string;
+            /** Format: uuid */
+            id: string;
+            key: string;
+            name: string;
+            /** Format: int32 */
+            x: number;
+            /** Format: int32 */
+            y: number;
         };
         TermAttendanceSummary: {
             term: string;
@@ -1762,6 +2027,17 @@ export interface components {
             /** Format: int64 */
             held: number;
             troop: components["schemas"]["BodyRef"];
+        };
+        TroopProgram: {
+            /** @description Om den inloggade får pricka av, godkänna och koppla steg till möten. */
+            can_write: boolean;
+            map?: components["schemas"]["ProgramMap"] | null;
+            /** @description Terminens möten med sina steg. Saknas när modulen Närvaro är av. */
+            meetings?: components["schemas"]["MeetingSteps"][] | null;
+            /** @description Avprickningar som väntar på att en ledare godkänner dem. */
+            pending: components["schemas"]["PendingItem"][];
+            scouts: components["schemas"]["ScoutProgress"][];
+            term: string;
         };
         TroopRefDto: {
             /** Format: uuid */
@@ -2716,6 +2992,84 @@ export interface operations {
             };
         };
     };
+    get_troop_program: {
+        parameters: {
+            query?: {
+                /** @description Termin, t.ex. `HT2026`, `VT 2027` eller termins-id `20261`. Standard: innevarande termin. */
+                term?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Avdelningens id eller nyckel, t.ex. `troop-5003` */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TroopProgram"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_progress: {
+        parameters: {
+            query?: {
+                /** @description Termin, t.ex. `HT2026`, `VT 2027` eller termins-id `20261`. Standard: innevarande termin. */
+                term?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Avdelningens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgressAction"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TroopProgram"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     statistics: {
         parameters: {
             query?: never;
@@ -3102,6 +3456,48 @@ export interface operations {
             };
         };
     };
+    put_meeting_steps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Mötets id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeetingStepsUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingStepsUpdate"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_catalog: {
         parameters: {
             query?: never;
@@ -3221,6 +3617,118 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_person_program: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Personens id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonProgram"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    report_step: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Personens id (den inloggade) */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportStep"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonProgram"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    withdraw_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Personens id (den inloggade) */
+                id: string;
+                /** @description Stegets id */
+                step: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonProgram"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
