@@ -130,7 +130,7 @@ struct PresentRow {
 
 /// Kåren som enheten hör till (eller enheten själv). Bidrag söks per kår.
 async fn load_scope(state: &AppState, user: &CurrentUser, key: &str) -> ApiResult<(GroupRow, String, bool)> {
-    let (_, kind, path) = load_visible_body(state, user, key, Permission::ReportsRead).await?;
+    let (_, kind, path) = load_visible_body(state, user, key, Permission::REPORTS_READ).await?;
     if kind != "group" && kind != "troop" {
         return Err(ApiError::BadRequest("bidragsunderlag tas fram per kår eller avdelning".into()));
     }
@@ -326,7 +326,7 @@ pub async fn grant_report(
         problems,
         troops,
         meetings: evaluated,
-        can_export_dak: user.0.can(Permission::NationalIdRead, &path),
+        can_export_dak: user.0.can(Permission::NATIONAL_ID_READ, &path),
     }))
 }
 
@@ -490,7 +490,7 @@ pub async fn dak_export(
     if !is_troop {
         return Err(ApiError::BadRequest("DAK-filer tas fram per avdelning".into()));
     }
-    if !user.0.can(Permission::NationalIdRead, &path) {
+    if !user.0.can(Permission::NATIONAL_ID_READ, &path) {
         return Err(ApiError::Forbidden);
     }
     if !user.0.has_recent_auth() {

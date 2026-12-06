@@ -110,7 +110,7 @@ pub async fn person_audit(
     .fetch_one(&state.db)
     .await?;
     let allowed =
-        p.person_id == id || is_child || path.as_deref().is_some_and(|path| p.can(Permission::AuditRead, path));
+        p.person_id == id || is_child || path.as_deref().is_some_and(|path| p.can(Permission::AUDIT_READ, path));
     if !allowed {
         return Err(ApiError::NotFound);
     }

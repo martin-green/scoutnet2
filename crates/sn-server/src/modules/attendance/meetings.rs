@@ -143,7 +143,7 @@ async fn load_meeting(state: &AppState, user: &CurrentUser, id: Uuid, perm: Perm
         .await?
         .ok_or(ApiError::NotFound)?;
     // Den som inte får läsa ser inte att mötet finns. Den som får läsa men inte skriva får 403.
-    if !user.0.can(Permission::AttendanceRead, &row.troop_path) && !user.0.can(perm, &row.troop_path) {
+    if !user.0.can(super::READ, &row.troop_path) && !user.0.can(perm, &row.troop_path) {
         return Err(ApiError::NotFound);
     }
     // Möten nås via sitt id och inte via enheten, så modulspärren kontrolleras här.
@@ -216,7 +216,7 @@ pub async fn attendance_summary(
     Query(q): Query<TermQuery>,
 ) -> ApiResult<Json<TermAttendanceSummary>> {
     let term = parse_term(q.term.as_deref())?;
-    let (root, ..) = load_visible_body(&state, &user, &key, Permission::AttendanceRead).await?;
+    let (root, ..) = load_visible_body(&state, &user, &key, super::READ).await?;
     let rows = sqlx::query_as::<_, SummaryRow>(
         "WITH root AS (SELECT path FROM body WHERE id = $1),
          troops AS (SELECT b.* FROM body b, root r WHERE b.path <@ r.path AND b.kind = 'troop' AND b.status = 'active'),
@@ -326,7 +326,7 @@ pub async fn attendance_matrix(
     Query(q): Query<TermQuery>,
 ) -> ApiResult<Json<AttendanceMatrix>> {
     let term = parse_term(q.term.as_deref())?;
-    let (troop_id, path) = load_troop(&state, &user, &key, Permission::AttendanceRead).await?;
+    let (troop_id, path) = load_troop(&state, &user, &key, super::READ).await?;
     let db = &state.db;
 
     let (troop, meetings, people, marks) = tokio::try_join!(
@@ -411,7 +411,7 @@ pub async fn attendance_matrix(
         troop: BodyRef { id: troop.0, name: troop.1, kind: troop.2, number: troop.3 },
         meetings: meetings.into_iter().map(MeetingDto::from).collect(),
         people,
-        can_write: user.0.can(Permission::AttendanceWrite, &path),
+        can_write: user.0.can(super::WRITE, &path),
     }))
 }
 
@@ -481,8 +481,8 @@ pub async fn create_meetings(
     Path(key): Path<String>,
     Json(req): Json<CreateMeetings>,
 ) -> ApiResult<(StatusCode, Json<Vec<MeetingDto>>)> {
-    let (troop_id, path) = load_troop(&state, &user, &key, Permission::AttendanceRead).await?;
-    if !user.0.can(Permission::AttendanceWrite, &path) {
+    let (troop_id, path) = load_troop(&state, &user, &key, super::READ).await?;
+    if !user.0.can(super::WRITE, &path) {
         return Err(ApiError::Forbidden);
     }
     let name = req.name.trim();
@@ -587,7 +587,7 @@ async fn roster(db: &sqlx::PgPool, meeting_id: Uuid) -> ApiResult<Vec<RosterEntr
 }
 
 async fn meeting_detail(state: &AppState, user: &CurrentUser, row: MeetingRow) -> ApiResult<MeetingDetail> {
-    let can_write = user.0.can(Permission::AttendanceWrite, &row.troop_path);
+    let can_write = user.0.can(super::WRITE, &row.troop_path);
     let (roster, neighbours) = tokio::try_join!(roster(&state.db, row.id), async {
         sqlx::query_as::<_, (Option<Uuid>, Option<Uuid>)>(
                 "SELECT (SELECT id FROM meeting WHERE troop_id = $1 AND (starts_at, id) < ($2, $3) ORDER BY starts_at DESC, id DESC LIMIT 1),
@@ -612,7 +612,7 @@ pub async fn get_meeting(
     user: CurrentUser,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<MeetingDetail>> {
-    let row = load_meeting(&state, &user, id, Permission::AttendanceRead).await?;
+    let row = load_meeting(&state, &user, id, super::READ).await?;
     Ok(Json(meeting_detail(&state, &user, row).await?))
 }
 
@@ -641,7 +641,7 @@ pub async fn put_attendance(
     Path(id): Path<Uuid>,
     Json(req): Json<AttendanceUpdate>,
 ) -> ApiResult<Json<MeetingDetail>> {
-    let row = load_meeting(&state, &user, id, Permission::AttendanceWrite).await?;
+    let row = load_meeting(&state, &user, id, super::WRITE).await?;
     if row.locked {
         return Err(ApiError::Conflict("mötet är rapporterat och låst".into()));
     }
@@ -676,9 +676,21 @@ pub async fn put_attendance(
     .bind(&is_leader)
     .execute(&mut *tx)
     .await?;
+    let present = statuses.iter().filter(|s| **s == "present").count();
+    crate::events::publish(
+        &mut tx,
+        crate::events::NewEvent {
+            kind: super::EVENT_RECORDED,
+            subject_type: "meeting",
+            subject_id: id,
+            body_id: row.troop_id,
+            data: serde_json::json!({ "present": present, "recorded": persons.len() }),
+            actor: Some(user.0.account_id),
+        },
+    )
+    .await?;
     tx.commit().await?;
 
-    let present = statuses.iter().filter(|s| **s == "present").count();
     audit(
         &state.db,
         user.0.account_id,
@@ -688,7 +700,7 @@ pub async fn put_attendance(
         serde_json::json!({ "entries": persons.len(), "present": present }),
     )
     .await;
-    let row = load_meeting(&state, &user, id, Permission::AttendanceWrite).await?;
+    let row = load_meeting(&state, &user, id, super::WRITE).await?;
     Ok(Json(meeting_detail(&state, &user, row).await?))
 }
 
@@ -715,7 +727,7 @@ pub async fn update_meeting(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateMeeting>,
 ) -> ApiResult<Json<MeetingDetail>> {
-    let row = load_meeting(&state, &user, id, Permission::AttendanceWrite).await?;
+    let row = load_meeting(&state, &user, id, super::WRITE).await?;
     if row.locked {
         return Err(ApiError::Conflict("mötet är rapporterat och låst".into()));
     }
@@ -750,7 +762,7 @@ pub async fn update_meeting(
     .execute(&state.db)
     .await?;
     audit(&state.db, user.0.account_id, "meeting.update", "meeting", id, serde_json::json!({})).await;
-    let row = load_meeting(&state, &user, id, Permission::AttendanceWrite).await?;
+    let row = load_meeting(&state, &user, id, super::WRITE).await?;
     Ok(Json(meeting_detail(&state, &user, row).await?))
 }
 
@@ -763,7 +775,7 @@ pub async fn delete_meeting(
     user: CurrentUser,
     Path(id): Path<Uuid>,
 ) -> ApiResult<StatusCode> {
-    let row = load_meeting(&state, &user, id, Permission::AttendanceWrite).await?;
+    let row = load_meeting(&state, &user, id, super::WRITE).await?;
     if row.locked {
         return Err(ApiError::Conflict("mötet är rapporterat och låst".into()));
     }

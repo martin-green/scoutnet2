@@ -104,8 +104,8 @@ check(call(reg, "GET", f"/v1/bodies/{group_id}/members?sort=evil;drop")[0] == 40
 
 person = page["items"][0]["id"]
 st, detail, _ = call(reg, "GET", f"/v1/people/{person}")
-check(st == 200 and "national_id_read" in detail["permissions"],
-      f"persondetalj: {len(detail['guardians'])} vårdnadshavare, närvaro {detail['attendance']}")
+check(st == 200 and "national_id_read" in detail["permissions"] and "attendance" not in detail,
+      f"persondetalj: {len(detail['guardians'])} vårdnadshavare, flikar från moduler {[t['label'] for t in detail['module_tabs']]}")
 st, pnr, _ = call(reg, "POST", f"/v1/people/{person}/reveal-national-id", None, {"x-sn-csrf": "1"})
 check(st == 200 and pnr["national_id"][9:12] >= "980", "registrerare kan visa testpersonnummer (loggas)")
 
@@ -360,13 +360,13 @@ st, cat, _ = call(kar, "GET", "/v1/modules")
 mods_by_id = {m["id"]: m for m in cat or []}
 check(st == 200 and {"attendance", "grants", "statistics", "integrations"}
       <= {i for i, m in mods_by_id.items() if m["availability"] == "available"}
-      and mods_by_id["grants"]["depends_on"] == ["attendance"] and mods_by_id["billing"]["availability"] == "planned",
-      f"modulkatalog: {len(cat)} moduler, Bidrag kräver Närvaro, Fakturering är planerad")
+      and mods_by_id["grants"]["depends_on"] == ["attendance"] and all(m["availability"] == "available" for m in cat),
+      f"modulkatalog: {len(cat)} moduler, Bidrag kräver Närvaro, alla planerade moduler finns nu")
 st, kb, _ = call(kar, "GET", f"/v1/bodies/{key}")
-check(st == 200 and [n["segment"] for n in kb["nav"]] == ["narvaro", "bidrag", "statistik", "integrationer"],
+check(st == 200 and [n["segment"] for n in kb["nav"]] == ["narvaro", "bidrag", "statistik", "epost", "fakturering", "statsbidrag", "arrangemang", "integrationer"],
       "kårens menyval kommer från modulerna")
 _, lb, _ = call(leader, "GET", f"/v1/bodies/{tkey}")
-check([n["segment"] for n in lb["nav"]] == ["narvaro", "bidrag", "statistik"],
+check([n["segment"] for n in lb["nav"]] == ["narvaro", "bidrag", "marken", "statistik", "epost", "statsbidrag", "arrangemang"],
       "avdelningsledaren ser bara modulerna hen har behörighet till")
 check(call(reg, "PUT", f"/v1/bodies/{key}/modules/grants", {"enabled": False}, csrf)[0] == 403,
       "registrerare får inte välja moduler (403)")
@@ -397,8 +397,8 @@ check(call(kar, "PUT", f"/v1/bodies/{key}/modules/statistics", {"enabled": True}
       "kåren kan inte ändra ett låst val (409)")
 check(call(dist, "PUT", f"/v1/bodies/{dkey}/modules/statistics", {"enabled": None}, csrf)[0] == 200
       and call(kar, "GET", f"/v1/bodies/{key}/statistics")[0] == 200, "distriktet tar bort låset")
-check(call(kar, "PUT", f"/v1/bodies/{key}/modules/billing", {"enabled": True}, csrf)[0] == 409,
-      "en planerad modul kan inte slås på (409)")
+check(call(kar, "PUT", f"/v1/bodies/{key}/modules/finns_inte", {"enabled": True}, csrf)[0] == 404,
+      "en okänd modul kan inte slås på (404)")
 check(call(leader, "PUT", f"/v1/bodies/{tkey}/modules/statistics", {"enabled": False}, csrf)[0] == 403,
       "avdelningsledare kan inte välja moduler")
 
@@ -416,6 +416,398 @@ check(st == 200 and dstat["totals"]["active"] > stat["totals"]["active"] and dst
 st, tstat, _ = call(leader, "GET", f"/v1/bodies/{tkey}/statistics")
 check(st == 200 and tstat["flows"] == [] and tstat["trend"][-1]["active"] > 0,
       "statistik för avdelningen räknas på placeringar")
+
+# Utbyggnadspunkter i kärnan (docs/06-moduler.md, avsnitt 4.2): behörigheter och flikar från
+# moduler, händelser via outboxen, jobbkön och webhooks som första mottagare.
+st, perms, _ = call(reg, "GET", "/v1/permissions")
+pby = {p["key"]: p for p in perms}
+check(st == 200 and pby["attendance_read"]["module"] == "attendance" and pby["members_read"]["module"] is None
+      and {"ledare", "avdelningsledare"} <= {r["key"] for r in pby["attendance_write"]["roles"]}
+      and "kassor" not in {r["key"] for r in pby["attendance_read"]["roles"]},
+      f"behörighetskatalog: {len(perms)} behörigheter, varav {sum(1 for p in perms if p['module'])} från moduler")
+check(any(t["module"] == "attendance" and t["key"] == "narvaro" for t in detail["module_tabs"]),
+      "personkortet får fliken Närvaro från modulen")
+st, patt, _ = call(reg, "GET", f"/v1/people/{person}/attendance")
+check(st == 200 and patt["recorded"] >= patt["present"] and all(m["troop"]["kind"] == "troop" for m in patt["meetings"]),
+      f"modulens anrop för fliken: {patt['present']} av {patt['recorded']} möten {patt['term']}")
+selfp = login("Scout")
+_, sme2, _ = call(selfp, "GET", "/v1/me")
+st, own_att, _ = call(selfp, "GET", f"/v1/people/{sme2['person_id']}/attendance")
+_, own_card, _ = call(selfp, "GET", f"/v1/people/{sme2['person_id']}")
+check(st == 200 and any(t["key"] == "narvaro" for t in own_card["module_tabs"])
+      and call(selfp, "GET", f"/v1/people/{person}/attendance")[0] == 404,
+      "scouten ser sin egen närvaro, men inte andras")
+call(kar, "PUT", f"/v1/bodies/{key}/modules/grants", {"enabled": False}, csrf)
+call(kar, "PUT", f"/v1/bodies/{key}/modules/attendance", {"enabled": False}, csrf)
+_, off_card, _ = call(reg, "GET", f"/v1/people/{person}")
+st, off_att, _ = call(reg, "GET", f"/v1/people/{person}/attendance")
+check(not any(t["module"] == "attendance" for t in off_card["module_tabs"]) and st == 404
+      and off_att["code"] == "module_disabled", "Närvaro av: fliken försvinner och anropet spärras av kärnan")
+call(kar, "PUT", f"/v1/bodies/{key}/modules/attendance", {"enabled": None}, csrf)
+call(kar, "PUT", f"/v1/bodies/{key}/modules/grants", {"enabled": None}, csrf)
+
+# Webhooks: en mottagare på den egna datorn tar emot händelser, och signaturen kontrolleras.
+import base64 as _b64, hashlib, hmac, threading, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+received = []
+
+
+class Hook(BaseHTTPRequestHandler):
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers["content-length"]))
+        received.append(({k.lower(): v for k, v in self.headers.items()}, body))
+        self.send_response(204)
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+hook_srv = ThreadingHTTPServer(("127.0.0.1", 0), Hook)
+threading.Thread(target=hook_srv.serve_forever, daemon=True).start()
+hook_url = f"http://127.0.0.1:{hook_srv.server_port}/scoutnet"
+
+
+def wait_for(pred, seconds=10):
+    end = time.time() + seconds
+    while time.time() < end:
+        hit = next((r for r in received if pred(json.loads(r[1]))), None)
+        if hit:
+            return hit
+        time.sleep(0.1)
+    return None
+
+
+def verify(secret, headers, body):
+    key = _b64.b64decode(secret.removeprefix("whsec_"))
+    signed = f"{headers['webhook-id']}.{headers['webhook-timestamp']}.".encode() + body
+    expected = "v1," + _b64.b64encode(hmac.new(key, signed, hashlib.sha256).digest()).decode()
+    return hmac.compare_digest(expected, headers["webhook-signature"])
+
+
+check(call(reg, "POST", f"/v1/bodies/{key}/webhooks", {"url": "https://10.0.0.5/x"}, csrf)[0] == 400
+      and call(reg, "POST", f"/v1/bodies/{key}/webhooks", {"url": "https://169.254.169.254/latest"}, csrf)[0] == 400,
+      "webhooks till interna nät avvisas (SSRF)")
+check(call(leader, "GET", f"/v1/bodies/{key}/webhooks")[0] == 404, "avdelningsledare ser inte kårens webhooks")
+st, wh, _ = call(reg, "POST", f"/v1/bodies/{key}/webhooks",
+                 {"url": hook_url, "description": "Kårens system", "events": ["placement.changed"]}, csrf)
+check(st == 201 and wh["secret"].startswith("whsec_") and wh["info"]["events"] == ["placement.changed"],
+      "webhook skapad, nyckeln visas en gång")
+t0 = time.time()
+st, _, _ = call(reg, "POST", f"/v1/webhooks/{wh['info']['id']}/ping", None, csrf)
+ping = wait_for(lambda e: e["type"] == "integrations.ping")
+check(st == 202 and ping is not None and verify(wh["secret"], *ping),
+      f"testhändelse levererad och signerad ({(time.time() - t0) * 1000:.0f} ms genom outbox, kö och anrop)")
+st, mv2, _ = call(reg, "POST", f"/v1/bodies/{key}/bulk",
+                  {"action": "move", "person_ids": [mover["id"]], "troop_id": troop_ids[-1]}, csrf)
+moved_ev = wait_for(lambda e: e["type"] == "placement.changed" and e["subject"]["id"] == mover["id"])
+payload = json.loads(moved_ev[1]) if moved_ev else {}
+check(moved_ev is not None and verify(wh["secret"], *moved_ev) and payload["data"]["troop_id"] == troop_ids[-1]
+      and payload["body"]["kind"] == "group" and "first_name" not in json.dumps(payload),
+      "flytten ger placement.changed till kårens system, med id:n men utan personuppgifter")
+call(reg, "POST", f"/v1/bodies/{key}/bulk",
+     {"action": "move", "person_ids": [mover["id"]], "troop_id": orig_troop, "patrol_id": orig_patrol}, csrf)
+time.sleep(0.5)
+check(not any(json.loads(b)["type"] == "attendance.recorded" for _, b in received),
+      "mottagaren får bara de händelser den har valt")
+st, whl, _ = call(reg, "GET", f"/v1/bodies/{key}/webhooks")
+delivered = [d for d in whl["deliveries"] if d["status"] == "delivered"]
+check(st == 200 and len(whl["endpoints"]) == 1 and len(delivered) >= 3 and all(d["response_status"] == 204 for d in delivered),
+      f"leveranslogg: {len(delivered)} levererade")
+check(call(reg, "DELETE", f"/v1/webhooks/{wh['info']['id']}", None, csrf)[0] == 204
+      and call(reg, "GET", f"/v1/bodies/{key}/webhooks")[2] is not None
+      and not call(reg, "GET", f"/v1/bodies/{key}/webhooks")[1]["endpoints"], "webhook borttagen")
+hook_srv.shutdown()
+
+# Modul Märken och programmet (docs/moduler/marken.md)
+st, prog, _ = call(leader, "GET", f"/v1/bodies/{tkey}/program")
+pmap = prog["map"]
+steps_by_id = {x["id"]: x for x in pmap["steps"]} if pmap else {}
+check(st == 200 and pmap and len(pmap["steps"]) >= 8 and pmap["paths"] and prog["can_write"] and prog["scouts"]
+      and any(m["step_ids"] for m in prog["meetings"]),
+      f"Märken: kartan {pmap and pmap['name']}, {len(prog['scouts'])} scouter, {len(prog['pending'])} väntar på godkännande")
+check(any(t["module"] == "program" for t in call(leader, "GET", f"/v1/people/{prog['scouts'][0]['id']}")[1]["module_tabs"]),
+      "personkortet får fliken Märken")
+# Koppla ett steg till ett möte, och låt närvaron pricka av det via händelsen attendance.recorded.
+att_step = next(x for x in pmap["steps"] if x["completion"] == "attendance")
+target = next(m for m in prog["meetings"] if m["meeting"]["is_past"] and m["meeting"]["present"] > 0)
+mid2 = target["meeting"]["id"]
+_, md2, _ = call(leader, "GET", f"/v1/meetings/{mid2}")
+original = [{"person_id": r["id"], "status": r["status"]} for r in md2["roster"] if r["status"]]
+scouts_at = [r["id"] for r in md2["roster"] if not r["is_leader"]]
+st, tagged, _ = call(leader, "PUT", f"/v1/meetings/{mid2}/program-steps", {"step_ids": target["step_ids"] + [att_step["id"]]}, csrf)
+check(st == 200 and att_step["id"] in tagged["step_ids"], f"mötet {target['meeting']['name']} genomför steget {att_step['name']}")
+call(leader, "PUT", f"/v1/meetings/{mid2}/attendance",
+     {"entries": [{"person_id": r["id"], "status": "present"} for r in md2["roster"]]}, csrf)
+t0 = time.time()
+while time.time() - t0 < 10:
+    _, prog2, _ = call(leader, "GET", f"/v1/bodies/{tkey}/program")
+    have = {sc["id"] for sc in prog2["scouts"] if att_step["id"] in sc["done"]}
+    if all(p in have for p in scouts_at if p in {sc["id"] for sc in prog2["scouts"]}):
+        break
+    time.sleep(0.2)
+check(all(p in have for p in scouts_at if p in {sc["id"] for sc in prog2["scouts"]}),
+      f"närvaron prickar av steget för alla närvarande ({(time.time() - t0) * 1000:.0f} ms via händelsen)")
+call(leader, "PUT", f"/v1/meetings/{mid2}/program-steps", {"step_ids": target["step_ids"]}, csrf)
+call(leader, "PUT", f"/v1/meetings/{mid2}/attendance", {"entries": original}, csrf)
+if prog2["pending"]:
+    pend = prog2["pending"][0]
+    st, prog3, _ = call(leader, "POST", f"/v1/bodies/{tkey}/program/progress",
+                        {"person_ids": [pend["person_id"]], "step_id": pend["step_id"], "action": "approve"}, csrf)
+    sc3 = next(sc for sc in prog3["scouts"] if sc["id"] == pend["person_id"])
+    check(st == 200 and pend["step_id"] in sc3["done"], f"ledaren godkänner {steps_by_id[pend['step_id']]['name']} för {pend['name']}")
+lead_step = next(x for x in pmap["steps"] if x["completion"] == "leader")
+who = next(sc for sc in prog2["scouts"] if lead_step["id"] not in sc["done"] and lead_step["id"] not in sc["pending"])
+st, pc, _ = call(leader, "POST", f"/v1/bodies/{tkey}/program/progress",
+                 {"person_ids": [who["id"]], "step_id": lead_step["id"], "action": "complete"}, csrf)
+st2, pu, _ = call(leader, "POST", f"/v1/bodies/{tkey}/program/progress",
+                  {"person_ids": [who["id"]], "step_id": lead_step["id"], "action": "undo"}, csrf)
+check(st == 200 and lead_step["id"] in next(x for x in pc["scouts"] if x["id"] == who["id"])["done"]
+      and lead_step["id"] not in next(x for x in pu["scouts"] if x["id"] == who["id"])["done"], "pricka av och ångra")
+check(call(leader, "POST", f"/v1/bodies/{tkey}/program/progress",
+           {"person_ids": [person], "step_id": lead_step["id"], "action": "complete"}, csrf)[0] == 400,
+      "bara scouter i avdelningen kan prickas av")
+check(call(reg, "POST", f"/v1/bodies/{tkey}/program/progress",
+           {"person_ids": [who["id"]], "step_id": lead_step["id"], "action": "complete"}, csrf)[0] in (403, 404),
+      "registrerare kan se men inte pricka av")
+me_scout = login("Scout")
+_, sme3, _ = call(me_scout, "GET", "/v1/me")
+st, myp, _ = call(me_scout, "GET", f"/v1/people/{sme3['person_id']}/program")
+openable = [x for x in (myp["open_steps"] or []) if x not in {p["step_id"] for p in myp["progress"]}]
+check(st == 200 and myp["map"] and myp["can_report"] and myp["badges"] and openable,
+      f"scouten ser sin karta: {sum(b['earned'] for b in myp['badges'])} märken, {len(myp['open_steps'])} öppna steg")
+st, rep, _ = call(me_scout, "POST", f"/v1/people/{sme3['person_id']}/program/report", {"step_id": openable[0]}, csrf)
+check(st == 200 and any(p["step_id"] == openable[0] and p["status"] == "pending" and p["source"] == "scout" for p in rep["progress"]),
+      "scouten anmäler ett steg, som väntar på ledaren")
+check(call(me_scout, "POST", f"/v1/people/{person}/program/report", {"step_id": openable[0]}, csrf)[0] in (403, 404),
+      "scouten kan inte anmäla åt någon annan")
+st, wd, _ = call(me_scout, "DELETE", f"/v1/people/{sme3['person_id']}/program/report/{openable[0]}", None, csrf)
+check(st == 200 and not any(p["step_id"] == openable[0] for p in wd["progress"]), "scouten tar tillbaka sin anmälan")
+
+# Modul E-postlistor (docs/moduler/epostlistor.md). Utskicken levereras till Mailpit (docker compose up -d mailpit).
+def mailpit():
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:8025/api/v1/messages?limit=200", timeout=2) as r:
+            return json.loads(r.read())
+    except OSError:
+        return None
+
+
+st, ml, _ = call(reg, "GET", f"/v1/bodies/{key}/mail/lists")
+by_key = {x["key"]: x for x in ml} if st == 200 else {}
+kar_leaders = next((x for x in ml if x["key"].endswith(":leaders") and x["key"].startswith("group:")), None) if st == 200 else None
+check(st == 200 and kar_leaders and kar_leaders["address"].startswith("ledare@") and kar_leaders["recipients"] > 0
+      and any(x["key"].startswith("troop:") and x["audience"] == "guardians" for x in ml),
+      f"E-postlistor: {len(ml)} listor för kåren, t.ex. {kar_leaders and kar_leaders['address']} ({kar_leaders and kar_leaders['recipients']} mottagare)")
+st, tl2, _ = call(leader, "GET", f"/v1/bodies/{tkey}/mail/lists")
+tguard = next(x for x in tl2 if x["key"].endswith(":guardians"))
+check(st == 200 and len(tl2) >= 3 and all(x["can_send"] for x in tl2) and "-vardnadshavare@" in tguard["address"],
+      f"avdelningens listor: {', '.join(x['address'] for x in tl2[:3])}")
+draft = {"lists": [tguard["key"]], "subject": "Hajk i helgen",
+         "body": "# Hej {förnamn}!\n\n**{barnets_namn}** ska ha med:\n\n- Sovsäck\n- Matsäck\n\n<script>x</script>"}
+st, pv, _ = call(leader, "POST", f"/v1/bodies/{tkey}/mail/preview", draft, csrf)
+check(st == 200 and pv["recipients"] and pv["recipients"][0]["reasons"][0].startswith("Vårdnadshavare till")
+      and "<strong>" in pv["html"] and "<script>" not in pv["html"] and "{barnets_namn}" not in pv["html"],
+      f"förhandsvisning: {len(pv['recipients'])} vårdnadshavare, {len(pv['missing_email'])} utan e-post, fält ifyllda")
+st, pv2, _ = call(leader, "POST", f"/v1/bodies/{tkey}/mail/preview", {**draft, "body": "Juni 150301-1234"}, csrf)
+check(st == 200 and pv2["warnings"] and call(leader, "POST", f"/v1/bodies/{tkey}/mail/messages",
+      {**draft, "body": "Juni 150301-1234"}, csrf)[0] == 400, "personnummer i texten ger varning och stoppas")
+check(call(leader, "POST", f"/v1/bodies/{tkey}/mail/messages",
+           {**draft, "attachments": [{"filename": "virus.exe", "data": base64.b64encode(b"MZ\x90\x00").decode()}]}, csrf)[0] == 400,
+      "bilagor kontrolleras efter innehållet (program stoppas)")
+pdf = base64.b64encode(b"%PDF-1.4\n% Packlista\n%%EOF\n").decode()
+before = mailpit()
+st, sent, _ = call(leader, "POST", f"/v1/bodies/{tkey}/mail/messages",
+                   {**draft, "attachments": [{"filename": "packlista.pdf", "data": pdf}]}, csrf)
+check(st == 201 and sent["recipient_count"] == len(pv["recipients"]) and sent["attachments"] == 1,
+      f"utskick till {sent.get('recipient_count')} vårdnadshavare med en PDF")
+if before is not None:
+    t0 = time.time()
+    while time.time() - t0 < 15:
+        _, md3, _ = call(leader, "GET", f"/v1/mail/messages/{sent['id']}")
+        if md3["summary"]["pending"] == 0:
+            break
+        time.sleep(0.2)
+    after = mailpit()
+    newest = [m for m in after["messages"] if m["Subject"] == "Hajk i helgen"]
+    check(md3["summary"]["sent"] == sent["recipient_count"] and after["total"] - before["total"] >= sent["recipient_count"]
+          and newest and newest[0]["Attachments"] == 1 and "via" in newest[0]["From"]["Name"],
+          f"levererat till Mailpit: {md3['summary']['sent']} meddelanden på {(time.time() - t0) * 1000:.0f} ms, med bilaga")
+else:
+    print("HOPPAR ÖVER leverans till Mailpit (docker compose up -d mailpit)")
+# Egen lista från ett urval i medlemslistan, med vårdnadshavare som målgrupp.
+st, cl, _ = call(reg, "POST", f"/v1/bodies/{key}/mail/lists",
+                 {"name": "Spårare – föräldrar", "query": "status=active&troop_type=sparare&leaders=false&sort=name", "audience": "guardians"}, csrf)
+check(st == 201 and cl["kind"] == "custom" and cl["recipients"] > 0 and cl["address"].startswith("sparare-foraldrar@"),
+      f"egen lista från ett urval: {cl.get('address')} ({cl.get('recipients')} vårdnadshavare)")
+check(call(leader, "POST", f"/v1/bodies/{key}/mail/lists", {"name": "X", "query": "", "audience": "member"}, csrf)[0] in (403, 404),
+      "avdelningsledaren kan inte skapa listor för kåren")
+check(call(reg, "DELETE", f"/v1/mail/lists/{cl['key'].split(':')[1]}", None, csrf)[0] == 204, "egen lista borttagen")
+# Arkivet: scouten får ett utskick till sin avdelnings scouter och ser det på Min profil.
+arch_scout = login("Scout")
+_, asme, _ = call(arch_scout, "GET", "/v1/me")
+_, own_p, _ = call(arch_scout, "GET", f"/v1/people/{asme['person_id']}")
+troop_scouts = next(x for x in ml if x["key"].endswith(":scouts") and x["owner_name"] == own_p["troop"]["name"])
+st, s2, _ = call(reg, "POST", f"/v1/bodies/{key}/mail/messages",
+                 {"lists": [troop_scouts["key"]], "subject": "Info till scouterna", "body": "Hej {förnamn}!"}, csrf)
+st2, arch, _ = call(arch_scout, "GET", f"/v1/people/{asme['person_id']}/mail")
+st3, amsg, _ = call(arch_scout, "GET", f"/v1/mail/messages/{s2['id']}")
+check(st == 201 and st2 == 200 and any(a["id"] == s2["id"] for a in arch) and st3 == 200 and amsg["recipients"] is None
+      and asme["name"].split()[0] in amsg["html"], "scouten ser utskicket i sitt arkiv, med sitt namn, men inte mottagarlistan")
+check(call(arch_scout, "GET", f"/v1/mail/messages/{sent['id']}")[0] == 404 and call(arch_scout, "GET", f"/v1/bodies/{key}/mail/lists")[0] in (403, 404),
+      "scouten ser inte andras utskick eller kårens listor")
+check(any(t["module"] == "mailing_lists" for t in own_p["module_tabs"]), "fliken Utskick på Min profil")
+
+# Modul Fakturering (docs/moduler/fakturering.md): avgifter, omgång, PDF, BgMax med Fritidskortet och returpost.
+admin = login("Förbundsadministratör")
+st, fees, _ = call(reg, "GET", f"/v1/bodies/{key}/billing/fees?term=VT2027")
+check(st == 200 and {f["owner_kind"] for f in fees} == {"organisation", "district", "group"}
+      and not any(f["can_edit"] for f in fees), f"avgifter VT 2027 på tre nivåer: {', '.join(sorted({f['label'] for f in fees}))}")
+st, kf, _ = call(kar, "PUT", f"/v1/bodies/{key}/billing/fees", {"term": "HT2027", "label": "Båtförsäkring", "fee_group": None, "amount_ore": 2000}, csrf)
+check(st == 200 and kf["owner_kind"] == "group" and call(kar, "PUT", f"/v1/bodies/{dkey}/billing/fees",
+      {"term": "HT2027", "label": "X", "amount_ore": 1}, csrf)[0] in (403, 404), "kåren sätter sin egen avgift, men inte distriktets")
+call(kar, "PUT", f"/v1/bodies/{key}/billing/fees", {"term": "HT2027", "label": "Båtförsäkring", "fee_group": None, "amount_ore": 0}, csrf)
+st, pre, _ = call(reg, "GET", f"/v1/bodies/{key}/billing/preview?term=VT2027")
+check(st == 200 and (pre["run"] or (pre["invoices"] and len(pre["by_owner"]) == 3)) and pre["total_ore"] == sum(i["total_ore"] for i in pre["invoices"])
+      and pre["free"] > 0 and all(i["payer_name"] for i in pre["invoices"]),
+      f"förhandsgranskning: {len(pre['invoices'])} fakturor, {pre['total_ore'] // 100} kr, {pre['free']} avgiftsfria, kanaler {pre['by_channel']}")
+check(call(kar, "POST", f"/v1/bodies/{key}/billing/runs", {"term": "VT2027"}, csrf)[0] == 403, "bara kansliet skapar omgångar")
+st, run, _ = call(admin, "POST", f"/v1/bodies/{key}/billing/runs", {"term": "VT2027"}, csrf)
+if pre["run"] is None:
+    check(st == 201 and run["invoice_count"] == len(pre["invoices"]) and run["total_ore"] == pre["total_ore"],
+          f"omgången skapad: {run.get('invoice_count')} fakturor")
+check(call(admin, "POST", f"/v1/bodies/{key}/billing/runs", {"term": "VT2027"}, csrf)[0] == 409, "omgången kan inte skapas två gånger")
+st, invs, _ = call(reg, "GET", f"/v1/bodies/{key}/billing/invoices?term=VT2027")
+check(st == 200 and invs and all(len(i["ocr"]) == 13 for i in invs), f"{len(invs)} fakturor med OCR")
+req = urllib.request.Request(BASE + f"/v1/billing/invoices/{invs[0]['id']}/pdf")
+with reg.open(req) as r:
+    body_pdf = r.read()
+    check(r.headers["content-type"] == "application/pdf" and body_pdf.startswith(b"%PDF-1.4") and b"Faktura" in body_pdf,
+          f"fakturan som PDF ({len(body_pdf) // 1024} kB) med betal-QR och returkod")
+st, demo, _ = call(admin, "POST", f"/v1/bodies/{key}/billing/demo-bgmax", None, csrf)
+if st == 200:
+    st, imp, _ = call(admin, "POST", "/v1/billing/bgmax", {"filename": demo["filename"], "content": demo["content"]}, csrf)
+    fritid = [r for r in imp["rows"] if r["source"] == "fritidskortet"]
+    check(st == 201 and imp["matched"] > 0 and imp["deviations"] >= 1 and imp["paid_invoices"] > 0,
+          f"BgMax: {imp['payments']} betalningar, {imp['matched']} matchade, {imp['deviations']} avvikelse, {imp['paid_invoices']} fakturor betalda")
+    check(call(admin, "POST", "/v1/billing/bgmax", {"filename": demo["filename"], "content": demo["content"]}, csrf)[0] == 409,
+          "samma fil kan inte läsas in två gånger")
+    if fritid:
+        _, invs2, _ = call(reg, "GET", f"/v1/bodies/{key}/billing/invoices?term=VT2027")
+        fk = next(i for i in invs2 if i["ocr"] == fritid[0]["reference"])
+        check(fk["status"] == "paid" and len(fk["payments"]) == 2 and any("Fritidskortet" in p for p in fk["payments"]),
+              f"Fritidskortet och vårdnadshavaren betalar tillsammans: {'; '.join(fk['payments'])}")
+        _, fkp, _ = call(reg, "GET", f"/v1/people/{fk['person_id']}")
+        check(any(f["term"] == "VT 2027" and f["status"] == "paid" for f in (fkp["fees"] or []))
+              and any(t["module"] == "billing" for t in fkp["module_tabs"]),
+              "betald faktura bekräftar terminen i kärnan och syns i personkortet")
+check(call(kar, "POST", "/v1/billing/bgmax", {"filename": "x", "content": "x"}, csrf)[0] == 403, "bara kansliet läser in betalningar")
+_, invs3, _ = call(reg, "GET", f"/v1/bodies/{key}/billing/invoices?term=VT2027")
+letter = next((i for i in invs3 if i["status"] == "open" and i["channel"] == "post" and not i["returned_at"]), None)
+if letter:
+    st, scan, _ = call(admin, "POST", "/v1/billing/return-mail", {"code": letter["ocr"]}, csrf)
+    _, rp, _ = call(reg, "GET", f"/v1/people/{letter['person_id']}")
+    st2, again, _ = call(admin, "POST", "/v1/billing/return-mail", {"code": letter["ocr"]}, csrf)
+    check(st == 201 and any(a["invalid_reason"] == "returpost" for a in rp["addresses"] or []) and st2 == 200 and again["already"],
+          f"returpost för {scan.get('member')}: adressen markeras som felaktig i kärnan, andra skanningen känns igen")
+    st3, _, _ = call(admin, "DELETE", f"/v1/billing/return-mail/{scan['id']}", None, csrf)
+    _, rp2, _ = call(reg, "GET", f"/v1/people/{letter['person_id']}")
+    check(st3 == 204 and not any(a["invalid_since"] for a in rp2["addresses"] or []), "ångrad skanning gör adressen giltig igen")
+check(call(admin, "POST", "/v1/billing/return-mail", {"code": "SN2R:XXXX-XXXX"}, csrf)[0] == 404
+      and call(admin, "POST", "/v1/billing/return-mail", {"code": "hej"}, csrf)[0] == 400, "okänd eller ogiltig kod")
+
+# Modul Statsbidrag (docs/moduler/statsbidrag.md): kontroll per nivå, årsmöte med justering, ögonblicksbild och ansökan.
+st, sg, _ = call(kar, "GET", f"/v1/bodies/{key}/state-grant?year=2026")
+lv = {l["level"]: l for l in sg["levels"]} if st == 200 else {}
+check(st == 200 and set(lv) == {"group", "troop", "patrol"} and lv["group"]["passing"] == 1 and lv["patrol"]["associations"]
+      and all(a["check"]["problems"] or a["check"]["ok"] for l in sg["levels"] for a in l["associations"]),
+      "statsbidrag 2026: " + ", ".join(f"{l['label']} {l['passing']}/{len(l['associations'])} godkända ({l['estimate_ore'] // 100} kr)" for l in sg["levels"]))
+failing = next((a for a in lv["patrol"]["associations"] if not a["check"]["ok"]), None)
+check(failing is None or failing["check"]["problems"][0], f"förklaring: {failing and failing['name']}: {failing and '; '.join(failing['check']['problems'])}")
+check(call(leader, "PUT", f"/v1/bodies/{key}/state-grant/level", {"year": 2026, "level": "patrol"}, csrf)[0] in (403, 404),
+      "avdelningsledaren kan inte välja nivå")
+if sg["application"] is None:
+    st, sg2, _ = call(kar, "PUT", f"/v1/bodies/{key}/state-grant/level", {"year": 2026, "level": "group"}, csrf)
+    check(st == 200 and sg2["level"] == "group" and sg2["level_chosen"], "kåren väljer kårnivå")
+st, am, _ = call(kar, "GET", f"/v1/bodies/{key}/annual-meeting?year=2026")
+if am["status"] != "signed":
+    ids = [m["id"] for m in am["members"]]
+    body = {"year": 2026, "held_on": "2026-12-01", "present": ids[:8], "chair_id": ids[0], "secretary_id": ids[1],
+            "adjuster_ids": [ids[2], ids[3]], "bylaws_accepted": True, "elections": {"leader": ids[4], "vice": ids[5], "auditor": ids[6]},
+            "report": am["report"] or "Verksamheten har pågått hela året.", "audit": "Revisorn tillstyrker ansvarsfrihet.", "decisions": ""}
+    check(call(kar, "POST", f"/v1/bodies/{key}/annual-meeting/sign", {"year": 2026}, csrf)[0] == 400 or am["id"],
+          "ett protokoll som inte är sparat kan inte justeras")
+    st, am, _ = call(kar, "PUT", f"/v1/bodies/{key}/annual-meeting", body, csrf)
+    check(st == 200 and am["status"] == "draft" and am["present"] == ids[:8], "årsmötet sparas stegvis")
+    st, am, _ = call(kar, "POST", f"/v1/bodies/{key}/annual-meeting/sign", {"year": 2026}, csrf)
+    check(st == 200 and am["status"] == "signed" and len(am["signatures"][0]["hash"]) == 64,
+          f"protokollet justeras med ScoutID (SHA-256 {am['signatures'][0]['hash'][:12]}…)")
+    check(call(kar, "PUT", f"/v1/bodies/{key}/annual-meeting", body, csrf)[0] == 409, "ett justerat protokoll kan inte ändras")
+with kar.open(urllib.request.Request(BASE + f"/v1/bodies/{key}/annual-meeting/protocol?year=2026")) as r:
+    check(r.headers["content-type"] == "application/pdf" and r.read().startswith(b"%PDF"), "protokollet som PDF")
+st, tam, _ = call(leader, "GET", f"/v1/bodies/{tkey}/annual-meeting?year=2026")
+check(st == 200 and tam["can_edit"] == (tam["status"] != "signed") and "möten" in (tam["report"] or "möten"),
+      f"avdelningens årsmöte, förifylld redovisning: {tam['report'][:70]}")
+st, sg3, _ = call(kar, "POST", f"/v1/bodies/{key}/state-grant/snapshot", {"year": 2026}, csrf)
+check(st in (200, 409) and call(kar, "GET", f"/v1/bodies/{key}/state-grant?year=2026")[1]["snapshot_taken_at"],
+      "ögonblicksbilden tas en gång och är sedan låst")
+st, sub, _ = call(kar, "POST", f"/v1/bodies/{key}/state-grant/submit", {"year": 2026}, csrf)
+_, sg4, _ = call(kar, "GET", f"/v1/bodies/{key}/state-grant?year=2026")
+check(st in (200, 409) and sg4["application"] and sg4["application"]["status"] == "submitted",
+      f"ansökan inskickad: {sg4['application'] and sg4['application']['associations']} förening, {sg4['application'] and sg4['application']['estimate_ore'] // 100} kr uppskattat")
+
+# Modul Aktiviteter (docs/moduler/aktiviteter.md): Mina, För dig och Alla, anmälan, väntelista och avbokning.
+act_scout = login("Scout")
+_, ame, _ = call(act_scout, "GET", "/v1/me")
+st, fy, _ = call(act_scout, "GET", "/v1/activities?tab=for_you")
+names = {a["name"] for a in fy}
+check(st == 200 and {"Vintervandring i fjällen", "Kårens julavslutning"} <= names and "Trygga möten för ledare" not in names
+      and "Spårarhajk med övernattning" not in names, f"För dig (utmanare): {', '.join(sorted(names))}")
+_, lfy, _ = call(leader, "GET", "/v1/activities?tab=for_you")
+_, lall, _ = call(leader, "GET", "/v1/activities?tab=all")
+check("Trygga möten för ledare" in {a["name"] for a in lfy} and "Spårarhajk med övernattning" in {a["name"] for a in lall}
+      and not any(a["is_past"] for a in lall), "ledaren får ledarkursen under För dig, och avdelningens hajk under Alla")
+winter = next(a for a in fy if a["name"] == "Vintervandring i fjällen")
+check(winter["places_left"] == 0 and winter["waitlist"] >= 2 and winter["organizer"]["kind"] == "district"
+      and winter["closes_in_days"] is not None, f"fullt läger: {winter['registered']} anmälda, {winter['waitlist']} på väntelistan, stänger om {winter['closes_in_days']} dagar")
+st, wd, _ = call(act_scout, "POST", f"/v1/activities/{winter['id']}/registrations", {"person_id": ame["person_id"], "food": "Glutenfri"}, csrf)
+me_reg = next((m for m in wd["mine"] if m["person_id"] == ame["person_id"]), None) if st == 200 else None
+check(st == 200 and me_reg and me_reg["status"] == "waitlist" and me_reg["waitlist_position"] >= 3,
+      f"anmälan till fullt läger hamnar på väntelistan (plats {me_reg and me_reg['waitlist_position']})")
+st, mine, _ = call(act_scout, "GET", "/v1/activities?tab=mine")
+check(st == 200 and any(a["id"] == winter["id"] for a in mine), "Mina visar det jag är anmäld till")
+check(call(act_scout, "DELETE", f"/v1/activities/{winter['id']}/registrations/{ame['person_id']}", None, csrf)[0] == 200,
+      "scouten avanmäler sig själv")
+check(call(act_scout, "GET", f"/v1/activities/{winter['id']}/participants")[0] == 404, "scouten ser inte deltagarlistan")
+# Väntelistan flyttas upp och avbokningsregeln räknas: kåren ordnar ett arrangemang med en plats.
+from datetime import datetime, timedelta, timezone
+now = datetime.now(timezone.utc)
+iso = lambda d: d.isoformat().replace("+00:00", "Z")
+st, ev, _ = call(kar, "POST", f"/v1/bodies/{key}/activities", {
+    "name": "Rökprov: styrelsemiddag", "kind": "event", "starts_at": iso(now + timedelta(days=20)), "ends_at": iso(now + timedelta(days=20, hours=3)),
+    "closes_at": iso(now + timedelta(days=10)), "capacity": 1, "fee_ore": 10000,
+    "cancellation": [{"from": (now - timedelta(days=1)).date().isoformat(), "fee_pct": 50}],
+    "sessions": [{"name": "Middag", "starts_at": iso(now + timedelta(days=20)), "ends_at": iso(now + timedelta(days=20, hours=2)), "capacity": 5}]}, csrf)
+check(st == 201 and len(ev["cancellation"]) == 1 and ev["cancellation"][0].endswith(": 50 % av avgiften") and ev["sessions"],
+      f"kåren skapar ett arrangemang med pass och avbokningsregel: {ev.get('cancellation')}")
+_, kme, _ = call(kar, "GET", "/v1/me")
+call(kar, "POST", f"/v1/activities/{ev['id']}/registrations", {"person_id": kme["person_id"], "session_ids": [ev["sessions"][0]["id"]]}, csrf)
+st, ev2, _ = call(act_scout, "POST", f"/v1/activities/{ev['id']}/registrations", {"person_id": ame["person_id"]}, csrf)
+check(st == 200 and ev2["mine"][0]["status"] == "waitlist", "andra anmälan hamnar på väntelistan")
+call(kar, "DELETE", f"/v1/activities/{ev['id']}/registrations/{kme['person_id']}", None, csrf)
+_, ev3, _ = call(act_scout, "GET", f"/v1/activities/{ev['id']}")
+_, parts, _ = call(kar, "GET", f"/v1/activities/{ev['id']}/participants")
+cancelled = next(p for p in parts if p["person_id"] == kme["person_id"])
+check(ev3["mine"][0]["status"] == "registered" and cancelled["status"] == "cancelled" and cancelled["cancel_fee_ore"] == 5000,
+      "avanmälan flyttar upp väntelistan, och avbokningsavgiften blir 50 %")
+st = call(kar, "PUT", f"/v1/activities/{ev['id']}/participants/{ame['person_id']}/check-in", {"checked_in": True}, csrf)[0]
+_, parts2, _ = call(kar, "GET", f"/v1/activities/{ev['id']}/participants")
+check(st == 204 and next(p for p in parts2 if p["person_id"] == ame["person_id"])["checked_in_at"], "arrangören checkar in på plats")
+check(call(act_scout, "POST", f"/v1/bodies/{key}/activities", {"name": "x", "kind": "event", "starts_at": iso(now), "ends_at": iso(now),
+      "closes_at": iso(now)}, csrf)[0] in (403, 404), "scouten kan inte skapa arrangemang")
+_, own_card2, _ = call(act_scout, "GET", f"/v1/people/{ame['person_id']}")
+check(any(t["module"] == "activities" for t in own_card2["module_tabs"]), "fliken Arrangemang på Min profil")
 
 scout = login("Scout")
 st, sme, _ = call(scout, "GET", "/v1/me")

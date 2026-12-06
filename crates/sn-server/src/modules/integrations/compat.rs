@@ -61,12 +61,12 @@ pub struct CreateApiKey {
     pub scopes: Vec<String>,
 }
 
-async fn load_group(state: &AppState, user: &CurrentUser, key: &str) -> ApiResult<(Uuid, String, i32)> {
-    let (id, kind, path) = load_visible_body(state, user, key, Permission::MembersRead).await?;
+pub(super) async fn load_group(state: &AppState, user: &CurrentUser, key: &str) -> ApiResult<(Uuid, String, i32)> {
+    let (id, kind, path) = load_visible_body(state, user, key, Permission::MEMBERS_READ).await?;
     if kind != "group" {
         return Err(ApiError::BadRequest("API-nycklar skapas för en kår".into()));
     }
-    if !user.0.can(Permission::MembersManage, &path) {
+    if !user.0.can(Permission::MEMBERS_MANAGE, &path) {
         return Err(ApiError::Forbidden);
     }
     let number: i32 = sqlx::query_scalar("SELECT number FROM body WHERE id = $1").bind(id).fetch_one(&state.db).await?;
@@ -122,10 +122,10 @@ pub async fn create_key(
         scopes.insert(0, "memberlist".into());
     }
     // Ingen kan ge en integration mer än man själv får se.
-    if scopes.iter().any(|s| s == "memberlist:ssno") && !user.0.can(Permission::NationalIdRead, &path) {
+    if scopes.iter().any(|s| s == "memberlist:ssno") && !user.0.can(Permission::NATIONAL_ID_READ, &path) {
         return Err(ApiError::Forbidden);
     }
-    if scopes.iter().any(|s| s == "memberlist:contact") && !user.0.can(Permission::MembersContactRead, &path) {
+    if scopes.iter().any(|s| s == "memberlist:contact") && !user.0.can(Permission::MEMBERS_CONTACT_READ, &path) {
         return Err(ApiError::Forbidden);
     }
     let mut bytes = [0u8; 24];
@@ -173,7 +173,7 @@ pub async fn revoke_key(
     .bind(id)
     .fetch_optional(&state.db)
     .await?;
-    let Some((body_id, _)) = row.filter(|(_, path)| user.0.can(Permission::MembersManage, path)) else {
+    let Some((body_id, _)) = row.filter(|(_, path)| user.0.can(Permission::MEMBERS_MANAGE, path)) else {
         return Err(ApiError::NotFound);
     };
     sqlx::query("UPDATE api_key SET revoked_at = now() WHERE id = $1").bind(id).execute(&state.db).await?;

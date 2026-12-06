@@ -28,5 +28,15 @@ services:
     volumes:
       - ./deploy/keycloak:/opt/keycloak/data/import:ro
 
+  # Lokal e-postserver för modulen E-postlistor: tar emot alla utskick, skickar inget vidare.
+  # Läs utskicken på http://127.0.0.1:8025. Endast för utveckling och demo.
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    environment:
+      MP_MAX_MESSAGES: 5000
+
 volumes:
   pgdata:

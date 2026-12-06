@@ -132,6 +132,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Arrangemangen för den inloggade och barnen, med status på varje rad. */
+        get: operations["list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/activities/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ett arrangemang med pass, avbokningsregler och vem den inloggade kan anmäla. */
+        get: operations["get_activity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/activities/{id}/participants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deltagarlistan för arrangören: anmälda, väntelista och avanmälda, med specialkost och incheckning. */
+        get: operations["participants_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/activities/{id}/participants/{person}/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Checkar in en deltagare på plats (eller ångrar). */
+        put: operations["check_in"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/activities/{id}/registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Anmäler den inloggade eller ett barn. När arrangemanget är fullt hamnar anmälan på väntelistan. */
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/activities/{id}/registrations/{person}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Avanmäler (självservice). Avgiften räknas efter avbokningsregeln, och den som står först på
+         *     väntelistan får platsen.
+         */
+        delete: operations["cancel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/api-keys/{id}": {
         parameters: {
             query?: never;
@@ -149,6 +254,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/billing/bgmax": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Läser in en BgMax-fil: betalningar med känd OCR knyts till fakturan (delbetalningar summeras),
+         *     och fakturan blir betald när summan räcker. Övriga blir avvikelser. Kräver `billing_runs`.
+         */
+        post: operations["import_bgmax"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/invoices/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fakturan som PDF med betal-QR (UsingQR) och returkod. Inget personnummer. */
+        get: operations["invoice_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/return-mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** De senaste skanningarna av returpost som den inloggade får se. */
+        get: operations["list_returns"];
+        put?: never;
+        /**
+         * Registrerar returpost: fakturan markeras som returnerad och adressen som felaktig i kärnan.
+         *     Kräver `billing_runs`.
+         */
+        post: operations["scan_return"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/return-mail/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Ångrar en skanning (fel brev). Adressen blir giltig igen om ingen annan returpost gäller den. */
+        delete: operations["undo_return"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/bodies/{id}": {
         parameters: {
             query?: never;
@@ -160,6 +340,79 @@ export interface paths {
         get: operations["get_body"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Arrangemang som enheten ordnar. Kräver `activities_manage`. */
+        get: operations["organized"];
+        put?: never;
+        /** Skapar ett arrangemang med enheten som arrangör. Kräver `activities_manage`. */
+        post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/annual-meeting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Årsmötet för en avdelning eller patrull: sparat eller ett nytt utkast med förifylld verksamhetsredovisning. */
+        get: operations["get_annual_meeting"];
+        /** Sparar årsmötet (stegvis under mötet). Ett justerat protokoll kan inte ändras. Kräver `state_grant_meeting`. */
+        put: operations["save_annual_meeting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/annual-meeting/protocol": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Protokollet som PDF. */
+        get: operations["protocol_pdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/annual-meeting/sign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Justerar protokollet med ScoutID: ansvarig ledare (och justerarna på ledarens telefon). Kräver
+         *     färsk inloggning. Protokollets hash sparas, och därefter kan det inte ändras.
+         */
+        post: operations["sign_annual_meeting"];
         delete?: never;
         options?: never;
         head?: never;
@@ -212,6 +465,105 @@ export interface paths {
         get: operations["attendance_summary"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/billing/demo-bgmax": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * En BgMax-exempelfil för kårens öppna fakturor (för demon): de flesta betalar hela beloppet, en
+         *     vårdnadshavare betalar 550 kr med Fritidskortet och resten själv, och en betalning har okänd OCR.
+         */
+        post: operations["demo_bgmax"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/billing/fees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Avgifterna som gäller kåren en termin (förbundets, distriktets och kårens). Kräver `billing_read`. */
+        get: operations["get_fees"];
+        /**
+         * Lägger till eller ändrar en avgift för enheten (förbund, distrikt eller kår). Kräver `billing_fees`.
+         *     Avgifterna kan inte ändras för en termin där kåren redan har en omgång.
+         */
+        put: operations["put_fee"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/billing/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kårens fakturor för en termin. Kräver `billing_read`. */
+        get: operations["list_invoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/billing/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Förhandsgranskning av terminens ordinarie omgång för kåren: fakturor, belopp per nivå och kanal,
+         *     och varningar. Ändrar inget. Kräver `billing_read`.
+         */
+        get: operations["preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/billing/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Omgångar under enheten (för kansliet: alla kårer). Kräver `billing_read`. */
+        get: operations["list_runs"];
+        put?: never;
+        /**
+         * Skapar terminens ordinarie omgång för kåren: fakturor med OCR och returkod, och terminsavgiften
+         *     i kärnan. Kan bara göras en gång per kår och termin. Kräver `billing_runs` och färsk inloggning.
+         */
+        post: operations["create_run"];
         delete?: never;
         options?: never;
         head?: never;
@@ -330,6 +682,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/bodies/{id}/mail/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Enhetens listor (för en kår även avdelningarnas) med antal mottagare. Kräver `mailing_lists_send`. */
+        get: operations["get_lists"];
+        put?: never;
+        /** Skapar en egen lista från ett urval i medlemslistan. Kräver `mailing_lists_manage`. */
+        post: operations["create_list"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/mail/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Enhetens utskick (avsändarnas arkiv). Kräver `mailing_lists_send`. */
+        get: operations["list_messages"];
+        put?: never;
+        /** Skickar ett utskick (eller ett testutskick till dig själv). Leveransen sker i jobbkön. */
+        post: operations["send_message"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/mail/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Förhandsvisar ett utskick: mottagare med skäl, de som saknar e-post, och meddelandet för en mottagare. */
+        post: operations["preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/bodies/{id}/meetings": {
         parameters: {
             query?: never;
@@ -398,6 +803,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/bodies/{id}/program": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Avdelningens karta, scouternas framsteg, väntande godkännanden och terminens möten med steg. */
+        get: operations["get_troop_program"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/program/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prickar av, godkänner eller ångrar ett steg för en eller flera scouter i avdelningen. Kräver `program_write`. */
+        post: operations["post_progress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/state-grant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kårens statsbidrag: regelkontroll per medlemsförening, jämförelse mellan nivåerna, förslag,
+         *     årsmötenas status och ansökan. Ändrar inget. Kräver `state_grant_read`.
+         */
+        get: operations["get_state_grant"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/state-grant/level": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Väljer nivå för medlemsföreningarna. Kräver `state_grant_manage`. */
+        put: operations["choose_level"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/state-grant/snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tar ögonblicksbilden nu i stället för 31 december (för demon). Kräver `state_grant_manage`. */
+        post: operations["snapshot_now"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/state-grant/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Skickar in ansökan. Kräver ögonblicksbild, vald nivå och justerade årsmöten för de föreningar som
+         *     uppfyller reglerna. Kräver `state_grant_manage` och färsk inloggning.
+         */
+        post: operations["submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/bodies/{id}/statistics": {
         parameters: {
             query?: never;
@@ -427,6 +940,75 @@ export interface paths {
         put?: never;
         /** Sparar en vy. Finns redan en egen vy med samma namn ersätts den. */
         post: operations["create_view"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/bodies/{id}/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Kårens mottagare och de senaste leveranserna. Kräver `members_manage`. */
+        get: operations["list_webhooks"];
+        put?: never;
+        /** Lägger till en mottagare. Adressen kontrolleras direkt (https, inte interna nät). */
+        post: operations["create_webhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mail/lists/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Tar bort en egen lista. Utskick som redan har gått finns kvar i arkivet. */
+        delete: operations["delete_list"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mail/messages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ett utskick: meddelandet, bilagorna och (för avsändarsidan) leveransen per mottagare. */
+        get: operations["get_message"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mail/messages/{id}/attachments/{attachment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** En bilaga i ett utskick. Samma läsrätt som utskicket. */
+        get: operations["get_attachment"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -486,6 +1068,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/meetings/{id}/program-steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Kopplar programsteg till ett möte. Närvarande scouter får stegen direkt, och scouter som
+         *     registreras senare får dem när närvaron sparas. Kräver `program_write`.
+         */
+        put: operations["put_meeting_steps"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/modules": {
         parameters: {
             query?: never;
@@ -520,6 +1122,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/people/{id}/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** En annan persons arrangemang (fliken i personkortet). För sig själv: samma som Mina. */
+        get: operations["person_activities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/{id}/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Personens möten under terminen: i de avdelningar där personen var placerad vid mötet, och
+         *     möten där närvaron är registrerad för personen. Andra än personen själv ser bara möten i
+         *     avdelningar där de har behörigheten `attendance_read`.
+         */
+        get: operations["person_attendance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/people/{id}/audit": {
         parameters: {
             query?: never;
@@ -537,6 +1177,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/people/{id}/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Personens fakturor (fliken Fakturor i personkortet och på Min profil). */
+        get: operations["person_invoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/{id}/mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Utskick till personen, till personens vårdnadshavare, eller till personen som vårdnadshavare. */
+        get: operations["person_archive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/{id}/program": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Personens karta: avprickningar, öppna steg, märken och pjäsens plats. */
+        get: operations["get_person_program"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/{id}/program/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Scouten anmäler själv att ett steg är klart. Ledaren godkänner. Bara för den egna kartan. */
+        post: operations["report_step"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/people/{id}/program/report/{step}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Scouten tar tillbaka en egen anmälan som ingen ledare har godkänt ännu. */
+        delete: operations["withdraw_report"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/people/{id}/reveal-national-id": {
         parameters: {
             query?: never;
@@ -548,6 +1273,23 @@ export interface paths {
         put?: never;
         /** Visar hela personnumret. Kräver behörigheten `national_id_read` och färsk inloggning (step-up). Loggas alltid. */
         post: operations["reveal_national_id"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Alla behörigheter, kärnans och modulernas, med vilka roller som har dem. */
+        get: operations["list_permissions"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -571,16 +1313,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/webhooks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Tar bort en mottagare. Leveranser som inte har gått iväg avbryts. */
+        delete: operations["revoke_webhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/webhooks/{id}/ping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Skickar en testhändelse (`integrations.ping`) till mottagaren, genom hela kedjan: outbox, kö och anrop. */
+        post: operations["ping_webhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ActivityDetail: components["schemas"]["ActivityRow"] & {
+            can_manage: boolean;
+            /** @description Vem den inloggade kan anmäla: sig själv och barnen. */
+            can_register: components["schemas"]["RegistrationOption"][];
+            /** @description Avbokningsreglerna som text. */
+            cancellation: string[];
+            description: string;
+            sessions: components["schemas"]["Session"][];
+        };
+        ActivityRow: {
+            /** Format: int32 */
+            capacity?: number | null;
+            /** Format: date-time */
+            closes_at: string;
+            /**
+             * Format: int64
+             * @description Dagar tills anmälan stänger, om den är öppen.
+             */
+            closes_in_days?: number | null;
+            /** Format: date-time */
+            ends_at: string;
+            /** Format: int32 */
+            fee_ore: number;
+            /** @description Riktar sig till mig eller något av mina barn. */
+            for_you: boolean;
+            /** Format: uuid */
+            id: string;
+            is_open: boolean;
+            is_past: boolean;
+            /** @description `hike`, `camp`, `course` eller `event`. */
+            kind: string;
+            location: string;
+            mine: components["schemas"]["MyRegistration"][];
+            name: string;
+            organizer: components["schemas"]["Organizer"];
+            /** Format: int64 */
+            places_left?: number | null;
+            /** Format: int64 */
+            registered: number;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: int64 */
+            waitlist: number;
+        };
         AddressDto: {
             /** @description `home`, `postal`, `invoice`, `temporary`, `other`. */
             address_type: string;
             care_of?: string | null;
             city?: string | null;
             country_code: string;
+            /** @description Orsak, t.ex. `returpost`. */
+            invalid_reason?: string | null;
+            /**
+             * Format: date
+             * @description Adressen fungerar inte (t.ex. returpost) sedan detta datum.
+             */
+            invalid_since?: string | null;
             is_primary: boolean;
             line1: string;
             line2?: string | null;
@@ -603,6 +1430,38 @@ export interface components {
              */
             other: number;
         };
+        AnnualMeeting: {
+            adjuster_ids: string[];
+            audit: string;
+            /** Format: uuid */
+            body_id: string;
+            body_name: string;
+            bylaws: string;
+            bylaws_accepted: boolean;
+            can_edit: boolean;
+            /** Format: uuid */
+            chair_id?: string | null;
+            decisions: string;
+            /** @description Val: `leader` (patrulledare eller ordförande), `vice` och `auditor`. */
+            elections: {
+                [key: string]: string;
+            };
+            /** Format: date */
+            held_on: string;
+            /** Format: uuid */
+            id?: string | null;
+            /** @description Föreningens medlemmar (för närvaro och val) och avdelningens ledare. */
+            members: components["schemas"]["PersonRef"][];
+            present: string[];
+            report: string;
+            /** Format: uuid */
+            secretary_id?: string | null;
+            signatures: components["schemas"]["Signature"][];
+            /** @description `none`, `draft` eller `signed`. */
+            status: string;
+            /** Format: int32 */
+            year: number;
+        };
         ApiKeyInfo: {
             /** Format: date-time */
             created_at: string;
@@ -613,6 +1472,55 @@ export interface components {
             last_used_at?: string | null;
             name: string;
             scopes: string[];
+        };
+        ApplicationInfo: {
+            /** Format: int32 */
+            associations: number;
+            /** Format: int64 */
+            estimate_ore: number;
+            level: string;
+            /** Format: int32 */
+            members: number;
+            status: string;
+            /** Format: date-time */
+            submitted_at: string;
+        };
+        ArchiveItem: {
+            /** Format: int64 */
+            attachments: number;
+            category: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            list_names: string[];
+            reasons: string[];
+            sender_name: string;
+            subject: string;
+        };
+        Association: {
+            /** Format: uuid */
+            body_id: string;
+            check: components["schemas"]["Check"];
+            kind: string;
+            /** @description Årsmötets status: `none`, `draft` eller `signed`. */
+            meeting: string;
+            /** Format: uuid */
+            meeting_id?: string | null;
+            name: string;
+            /**
+             * Format: int32
+             * @description Enhetens nummer (för adressen, t.ex. `/patrull/7001`).
+             */
+            number: number;
+        };
+        AttachmentInfo: {
+            content_type: string;
+            filename: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            size: number;
         };
         AttendanceEntry: {
             /** Format: uuid */
@@ -650,13 +1558,6 @@ export interface components {
             recorded: number;
             /** @description En status per möte i `meetings` (samma ordning): `present`, `absent`, `excused` eller `null`. */
             statuses: (string | null)[];
-        };
-        AttendanceSummary: {
-            /** Format: int64 */
-            present: number;
-            term: string;
-            /** Format: int64 */
-            total: number;
         };
         AttendanceUpdate: {
             /** @description Hela närvaron för mötet. Personer som inte finns med tas bort (idempotent helhetsuppdatering). */
@@ -697,6 +1598,34 @@ export interface components {
          * @enum {string}
          */
         Availability: "available" | "planned";
+        Badge: {
+            color: string;
+            description: string;
+            /** Format: uuid */
+            id: string;
+            key: string;
+            name: string;
+            /**
+             * Format: int32
+             * @description Antal klara steg som krävs för märket.
+             */
+            required: number;
+            /**
+             * Format: int32
+             * @description Antal steg i märket.
+             */
+            step_count: number;
+        };
+        /** @description Ett märkes läge för en scout. */
+        BadgeState: {
+            /** Format: uuid */
+            badge_id: string;
+            /** Format: int32 */
+            done: number;
+            earned: boolean;
+            /** Format: int32 */
+            required: number;
+        };
         BodyChildDto: {
             /** Format: int64 */
             active: number;
@@ -831,6 +1760,40 @@ export interface components {
             /** @description Prenumerationsadress (webcal/https). Visas bara när den skapas. */
             url: string;
         };
+        /** @description Från `from` tas `fee_pct` procent av avgiften ut vid avanmälan. */
+        CancelRule: {
+            /** Format: int32 */
+            fee_pct: number;
+            /** Format: date */
+            from: string;
+        };
+        /** @description Resultatet för en medlemsförening. */
+        Check: {
+            /** @description Medlemmar med bekräftat medlemskap (betald avgift eller bekräftad avgiftsbefriad). */
+            confirmed: number;
+            /**
+             * Format: int64
+             * @description Uppskattat bidrag om föreningen godkänns (öre).
+             */
+            estimate_ore: number;
+            /** @description Medlemmar i åldersspannet under bidragsåret. */
+            in_age: number;
+            members: number;
+            ok: boolean;
+            /** @description Förklaringar till det som inte uppfyller reglerna. */
+            problems: string[];
+            /** Format: int32 */
+            share_pct: number;
+        };
+        CheckIn: {
+            checked_in: boolean;
+        };
+        ChooseLevel: {
+            /** @description `group`, `troop` eller `patrol`. */
+            level: string;
+            /** Format: int32 */
+            year: number;
+        };
         ConsentDto: {
             /** Format: date-time */
             decided_at: string;
@@ -867,6 +1830,13 @@ export interface components {
             /** @description `memberlist` (krävs), `memberlist:contact`, `memberlist:ssno`. */
             scopes: string[];
         };
+        CreateList: {
+            /** @description `member`, `guardians` eller `both`. */
+            audience: string;
+            name: string;
+            /** @description Urval i medlemslistans filterspråk, t.ex. från en sparad vy: `status=active&troop_type=sparare`. */
+            query: string;
+        };
         CreateMeetings: {
             /**
              * Format: date
@@ -890,12 +1860,23 @@ export interface components {
             /** @description Starttid `HH:MM` (svensk tid). */
             time: string;
         };
+        CreateRun: {
+            /** @description Termin, t.ex. `VT2027`. */
+            term: string;
+        };
         CreateView: {
             list: string;
             name: string;
             query: string;
             /** @description Dela med alla som ser listan i enheten. */
             shared?: boolean;
+        };
+        CreateWebhook: {
+            description?: string;
+            /** @description Händelser som ska skickas. Tom lista: alla. */
+            events?: string[];
+            /** @description `https://…`. Får inte peka på interna nät. */
+            url: string;
         };
         CreatedApiKey: {
             endpoint: string;
@@ -904,6 +1885,11 @@ export interface components {
             key: string;
             /** @description Användarnamn vid Basic-autentisering (kårens nummer, som i Scoutnet). */
             username: string;
+        };
+        CreatedWebhook: {
+            info: components["schemas"]["WebhookInfo"];
+            /** @description Nyckeln som anropen signeras med (`whsec_…`). Visas bara nu. */
+            secret: string;
         };
         /** @description En överliggande enhet i brödsmulorna. */
         CrumbDto: {
@@ -924,9 +1910,67 @@ export interface components {
             label: string;
             value: string;
         };
+        DemoFile: {
+            content: string;
+            filename: string;
+        };
         DevLoginRequest: {
             /** Format: uuid */
             account_id: string;
+        };
+        Draft: {
+            /**
+             * @description Text i formatet: `# rubrik`, `**fet**`, `*kursiv*`, `- punkt`, `1. nummer`, `[text](https://…)`.
+             *     Fält: `{förnamn}`, `{barnets_namn}`, `{avdelning}`.
+             */
+            body: string;
+            /** @description `information`, `kallelse` eller `nyhetsbrev`. */
+            category?: string;
+            /** @description Listornas nycklar. */
+            lists: string[];
+            /** @description Mottagaren som förhandsvisningen visas för (index i listan över mottagare). */
+            preview_for?: number | null;
+            subject: string;
+        };
+        /** @description En faktura som omgången skulle skapa. */
+        DraftInvoice: {
+            address_text: string;
+            /** @description `post`, `email`, `efaktura` eller `kivra`. */
+            channel: string;
+            fee_group?: string | null;
+            lines: components["schemas"]["DraftLine"][];
+            name: string;
+            payer_name: string;
+            /** Format: uuid */
+            person_id: string;
+            /** Format: int32 */
+            total_ore: number;
+            warnings: string[];
+        };
+        DraftLine: {
+            /** Format: int32 */
+            amount_ore: number;
+            label: string;
+            /** Format: uuid */
+            owner_id: string;
+            owner_name: string;
+        };
+        Fee: {
+            /** Format: int32 */
+            amount_ore: number;
+            /** Format: uuid */
+            body_id: string;
+            /** @description Avgiftsgrupp, t.ex. `Ledare`. Saknas: alla grupper som inte har en egen rad. */
+            fee_group?: string | null;
+            /** Format: uuid */
+            id: string;
+            label: string;
+            /** @description `organisation`, `district` eller `group`. */
+            owner_kind: string;
+            owner_name: string;
+        };
+        FeeRow: components["schemas"]["Fee"] & {
+            can_edit: boolean;
         };
         Flow: {
             /** Format: int64 */
@@ -1013,6 +2057,97 @@ export interface components {
             id: string;
             last_name: string;
         };
+        ImportBgMax: {
+            /** @description Filens innehåll som text. */
+            content: string;
+            filename: string;
+        };
+        ImportResult: {
+            deviations: number;
+            /** Format: uuid */
+            file_id: string;
+            matched: number;
+            /** @description Fakturor som blev helt betalda. */
+            paid_invoices: number;
+            payments: number;
+            rows: components["schemas"]["ImportedPayment"][];
+            /** Format: int64 */
+            total_ore: number;
+        };
+        ImportedPayment: {
+            /** Format: int64 */
+            amount_ore: number;
+            member?: string | null;
+            /** @description T.ex. "Delbetalning, 50 kr kvar" eller "Okänd OCR". */
+            note?: string | null;
+            payer: string;
+            reference: string;
+            /** @description `bankgiro` eller `fritidskortet`. */
+            source: string;
+            /** @description `matched` eller `deviation`. */
+            status: string;
+        };
+        InvoiceRow: {
+            /** Format: int32 */
+            amount_ore: number;
+            channel: string;
+            /** Format: date */
+            due_date: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            ocr: string;
+            /** Format: date */
+            paid_on?: string | null;
+            /** Format: int32 */
+            paid_ore: number;
+            payer_name: string;
+            /** @description Betalningar, t.ex. "550 kr Fritidskortet 2027-02-10". Bara med ekonomibehörighet eller för personen själv. */
+            payments: string[];
+            /** Format: uuid */
+            person_id: string;
+            /** Format: date-time */
+            returned_at?: string | null;
+            /** @description `open`, `paid` eller `credited`. */
+            status: string;
+            /** Format: int32 */
+            term_id: number;
+        };
+        LevelResult: {
+            associations: components["schemas"]["Association"][];
+            /** @description Medlemmar i åldersspannet i godkända föreningar. */
+            counted_members: number;
+            /** Format: int64 */
+            estimate_ore: number;
+            label: string;
+            /** @description `group`, `troop` eller `patrol`. */
+            level: string;
+            passing: number;
+        };
+        /** @description En lista som går att skicka till. */
+        ListDef: {
+            /** @description Adressen som går att komma ihåg, t.ex. `sparhundarna-vardnadshavare@bjorkdalen.lists.scouterna.se`. */
+            address: string;
+            /** @description `member` (medlemmen), `guardians` (vårdnadshavare) eller `both`. */
+            audience: string;
+            description: string;
+            /** @description Stabil nyckel, t.ex. `troop:<id>:guardians` eller `custom:<id>`. */
+            key: string;
+            /** @description `standard` eller `custom`. */
+            kind: string;
+            name: string;
+            /** Format: uuid */
+            owner_id: string;
+            owner_name: string;
+        };
+        ListInfo: components["schemas"]["ListDef"] & {
+            /** @description Egen lista som den inloggade får ta bort. */
+            can_delete: boolean;
+            can_send: boolean;
+            /** @description Mottagare som saknar e-postadress. */
+            missing_email: number;
+            recipients: number;
+        };
         LogoutResponse: {
             /** @description Om sessionen kom från ScoutID: adress för att logga ut även där (RP-initierad utloggning). */
             logout_url?: string | null;
@@ -1029,6 +2164,29 @@ export interface components {
             /** Format: uuid */
             person_id: string;
             roles: components["schemas"]["RoleGrantDto"][];
+        };
+        /** @description Ett möte, så som andra moduler ser det. */
+        MeetingBrief: {
+            /**
+             * Format: date
+             * @description Lokalt datum (Europe/Stockholm).
+             */
+            date: string;
+            /** Format: uuid */
+            id: string;
+            is_past: boolean;
+            /** @description `meeting`, `hike`, `camp`, `activity`. */
+            kind: string;
+            name: string;
+            /**
+             * Format: int64
+             * @description Antal närvarande scouter (inte ledare).
+             */
+            present: number;
+            /** @description Lokal starttid `HH:MM`. */
+            time: string;
+            /** Format: uuid */
+            troop_id: string;
         };
         MeetingDetail: {
             can_write: boolean;
@@ -1121,6 +2279,13 @@ export interface components {
              * @description 1 = måndag … 7 = söndag.
              */
             weekday: number;
+        };
+        MeetingSteps: {
+            meeting: components["schemas"]["MeetingBrief"];
+            step_ids: string[];
+        };
+        MeetingStepsUpdate: {
+            step_ids: string[];
         };
         MemberPage: {
             items: components["schemas"]["MemberRow"][];
@@ -1216,6 +2381,36 @@ export interface components {
             organizer?: string | null;
             place?: string | null;
         };
+        MessageDetail: {
+            attachments: components["schemas"]["AttachmentInfo"][];
+            from: string;
+            /** @description Meddelandet som HTML i kårens mall (för den som läser i arkivet: med de egna fälten ifyllda). */
+            html: string;
+            /** @description Mottagarna och leveransen. Bara för den som får skicka från enheten. */
+            recipients?: components["schemas"]["RecipientStatus"][] | null;
+            summary: components["schemas"]["MessageSummary"];
+        };
+        MessageSummary: {
+            /** Format: int64 */
+            attachments: number;
+            category: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int64 */
+            failed: number;
+            /** Format: uuid */
+            id: string;
+            is_test: boolean;
+            list_names: string[];
+            /** Format: int64 */
+            pending: number;
+            /** Format: int32 */
+            recipient_count: number;
+            sender_name: string;
+            /** Format: int64 */
+            sent: number;
+            subject: string;
+        };
         ModuleInfo: {
             availability: components["schemas"]["Availability"];
             default_enabled: boolean;
@@ -1225,12 +2420,42 @@ export interface components {
             id: string;
             name: string;
             nav: components["schemas"]["ModuleNav"][];
+            /** @description Behörigheter som modulen inför. */
+            permissions: components["schemas"]["PermissionInfo"][];
+            /** @description Flikar i personkortet. */
+            person_tabs: string[];
+            /** @description Jobb som körs med jämna mellanrum. */
+            schedules: components["schemas"]["ScheduleInfo"][];
+            /** @description Händelser som modulen tar emot. */
+            subscribes: string[];
         };
         ModuleNav: {
             kinds: string[];
             label: string;
             permission: components["schemas"]["Permission"];
             segment: string;
+        };
+        MyActivity: {
+            /** Format: uuid */
+            id: string;
+            location: string;
+            name: string;
+            organizer: string;
+            /** Format: date-time */
+            starts_at: string;
+            status: string;
+        };
+        MyRegistration: {
+            name: string;
+            /** Format: uuid */
+            person_id: string;
+            /** @description `registered`, `waitlist` eller `cancelled`. */
+            status: string;
+            /**
+             * Format: int64
+             * @description Plats i väntelistan (1 = först).
+             */
+            waitlist_position?: number | null;
         };
         NationalIdResponse: {
             national_id: string;
@@ -1241,6 +2466,46 @@ export interface components {
             label: string;
             module: string;
             segment: string;
+        };
+        NewActivity: {
+            cancellation?: components["schemas"]["CancelRule"][];
+            /** Format: int32 */
+            capacity?: number | null;
+            /** Format: date-time */
+            closes_at: string;
+            description?: string;
+            /** Format: date-time */
+            ends_at: string;
+            /** Format: int32 */
+            fee_ore?: number;
+            /** @description `hike`, `camp`, `course` eller `event`. */
+            kind: string;
+            location?: string;
+            /** Format: int32 */
+            max_age?: number | null;
+            /** Format: int32 */
+            min_age?: number | null;
+            name: string;
+            sessions?: components["schemas"]["NewSession"][];
+            /** Format: date-time */
+            starts_at: string;
+            target_roles?: string[];
+            target_troop_types?: string[];
+        };
+        NewAttachment: {
+            /** @description Filen som base64. */
+            data: string;
+            filename: string;
+        };
+        NewSession: {
+            /** Format: int32 */
+            capacity?: number | null;
+            /** Format: date-time */
+            ends_at: string;
+            leader?: string;
+            name: string;
+            /** Format: date-time */
+            starts_at: string;
         };
         NodeCounts: {
             /** Format: int64 */
@@ -1290,8 +2555,95 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
-        /** @enum {string} */
-        Permission: "body_read" | "members_read" | "members_contact_read" | "personal_read" | "national_id_read" | "members_manage" | "attendance_read" | "attendance_write" | "reports_read" | "audit_read" | "economy_read" | "modules_manage";
+        Organizer: {
+            /** @description Arrangören med sammanhang, t.ex. "Spårhundarna, Björkdalens scoutkår". */
+            context: string;
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            name: string;
+            /** Format: int32 */
+            number: number;
+        };
+        OwnerTotal: {
+            owner_kind: string;
+            owner_name: string;
+            /** Format: int64 */
+            total_ore: number;
+        };
+        ParticipantRow: {
+            /** Format: int32 */
+            age: number;
+            /** Format: int32 */
+            cancel_fee_ore?: number | null;
+            /** Format: date-time */
+            checked_in_at?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Specialkost. Syns bara för arrangören. */
+            food: string;
+            name: string;
+            /** Format: uuid */
+            person_id: string;
+            sessions: string[];
+            status: string;
+            unit?: string | null;
+        };
+        PathDto: {
+            /** Format: uuid */
+            from: string;
+            /** Format: uuid */
+            to: string;
+        };
+        PendingItem: {
+            meeting?: string | null;
+            name: string;
+            /** Format: uuid */
+            person_id: string;
+            /** Format: date-time */
+            recorded_at: string;
+            /** @description `attendance` (från ett möte) eller `scout` (scouten har anmält själv). */
+            source: string;
+            /** Format: uuid */
+            step_id: string;
+        };
+        /**
+         * @description Behörighet. Kärnans och de inbyggda modulernas, se `GET /v1/permissions`.
+         * @enum {string}
+         */
+        Permission: "body_read" | "members_read" | "members_contact_read" | "personal_read" | "national_id_read" | "members_manage" | "reports_read" | "audit_read" | "economy_read" | "modules_manage" | "attendance_read" | "attendance_write" | "program_read" | "program_write" | "mailing_lists_send" | "mailing_lists_manage" | "billing_read" | "billing_fees" | "billing_runs" | "state_grant_read" | "state_grant_manage" | "state_grant_meeting" | "activities_manage";
+        /** @description En behörighet i katalogen. */
+        PermissionInfo: {
+            description: string;
+            key: components["schemas"]["Permission"];
+            label: string;
+            /** @description Modulen som inför behörigheten. Saknas för kärnans. */
+            module?: string | null;
+            /** @description Roller som har behörigheten (nyckel och namn). */
+            roles: components["schemas"]["RoleRef"][];
+        };
+        PersonAttendance: {
+            meetings: components["schemas"]["PersonMeeting"][];
+            /** Format: int32 */
+            next_term: number;
+            /**
+             * Format: int64
+             * @description Möten där personen var närvarande.
+             */
+            present: number;
+            /**
+             * Format: int32
+             * @description Termins-id för föregående och nästa termin (för bläddring).
+             */
+            previous_term: number;
+            /**
+             * Format: int64
+             * @description Möten där närvaron är registrerad för personen.
+             */
+            recorded: number;
+            /** @description Terminen, t.ex. `HT 2026`. */
+            term: string;
+        };
         /**
          * @description Hela personkortet med alla fält som Scoutnet har. Grupper som den inloggade saknar
          *     behörighet för är `null` (se `docs/04-faltkatalog.md`).
@@ -1301,7 +2653,6 @@ export interface components {
             addresses?: components["schemas"]["AddressDto"][] | null;
             /** Format: int32 */
             age: number;
-            attendance: components["schemas"]["AttendanceSummary"];
             /** Format: date */
             birth_date: string;
             /** @description Vuxen som kan tänka sig att hjälpa till (Scoutnet: `contact_leader_interest`). */
@@ -1334,6 +2685,11 @@ export interface components {
             member_no: number;
             membership: components["schemas"]["MembershipDto"];
             merits: components["schemas"]["MeritDto"][];
+            /**
+             * @description Flikar från moduler som är på för personens enhet och som den inloggade får se.
+             *     Varje flik hämtar sina data från modulens eget anrop (docs/06-moduler.md, avsnitt 4.2).
+             */
+            module_tabs: components["schemas"]["PersonTabDto"][];
             /** @description `ÅÅÅÅMMDD-****`. Kräver `personal_read` och döljs vid skyddad identitet. */
             national_id_masked?: string | null;
             nickname?: string | null;
@@ -1356,6 +2712,47 @@ export interface components {
             roles: components["schemas"]["RoleGrantDto"][];
             sex: string;
             troop?: components["schemas"]["TroopRefDto"] | null;
+        };
+        PersonMeeting: {
+            /** Format: date */
+            date: string;
+            /** Format: uuid */
+            id: string;
+            is_past: boolean;
+            /** @description `meeting`, `hike`, `camp`, `activity`. */
+            kind: string;
+            name: string;
+            /** @description `present`, `absent`, `excused` eller `null` (inte registrerad). */
+            status?: string | null;
+            /** @description Lokal starttid `HH:MM`. */
+            time: string;
+            troop: components["schemas"]["BodyRef"];
+        };
+        PersonProgram: {
+            badges: components["schemas"]["BadgeState"][];
+            /** @description Personen själv kan anmäla steg som klara. */
+            can_report: boolean;
+            map?: components["schemas"]["ProgramMap"] | null;
+            /** @description Steg som är nästa möjliga på kartan. */
+            open_steps: string[];
+            /**
+             * Format: uuid
+             * @description Steget där pjäsen står.
+             */
+            piece?: string | null;
+            progress: components["schemas"]["Progress"][];
+        };
+        PersonRef: {
+            /** Format: uuid */
+            id: string;
+            is_leader: boolean;
+            name: string;
+        };
+        /** @description En flik i personkortet för den inloggade. */
+        PersonTabDto: {
+            key: string;
+            label: string;
+            module: string;
         };
         Persona: {
             /** Format: uuid */
@@ -1408,6 +2805,15 @@ export interface components {
             /** @description Adress uppdateras automatiskt från SPAR. */
             spar_sync: boolean;
         };
+        Preview: {
+            from: string;
+            html: string;
+            missing_email: components["schemas"]["Recipient"][];
+            recipients: components["schemas"]["Recipient"][];
+            text: string;
+            /** @description T.ex. att texten verkar innehålla ett personnummer. */
+            warnings: string[];
+        };
         /** @description Fel enligt RFC 9457 (`application/problem+json`). */
         Problem: {
             /** @description Maskinläsbar felkod. */
@@ -1417,10 +2823,112 @@ export interface components {
             status: number;
             title: string;
         };
+        /** @description En karta med märken, steg och vägar. */
+        ProgramMap: {
+            /** @description Bakgrunden som SVG. Ska visas som bild (`<image>`), aldrig infogas i sidan. */
+            background_svg: string;
+            badges: components["schemas"]["Badge"][];
+            description: string;
+            /** Format: int32 */
+            height: number;
+            /** Format: uuid */
+            id: string;
+            key: string;
+            name: string;
+            paths: components["schemas"]["PathDto"][];
+            steps: components["schemas"]["Step"][];
+            /** @description Grenar som använder kartan, t.ex. `aventyrare`. */
+            troop_types: string[];
+            /** Format: int32 */
+            width: number;
+        };
+        /** @description En avprickning för en person. */
+        Progress: {
+            /** Format: uuid */
+            meeting_id?: string | null;
+            /** Format: uuid */
+            person_id: string;
+            /** Format: date-time */
+            recorded_at: string;
+            /** @description `attendance`, `leader` eller `scout`. */
+            source: string;
+            /** @description `done` eller `pending`. */
+            status: string;
+            /** Format: uuid */
+            step_id: string;
+        };
+        ProgressAction: {
+            /** @description `complete` (pricka av), `approve` (godkänn väntande) eller `undo` (ångra). */
+            action: string;
+            person_ids: string[];
+            /** Format: uuid */
+            step_id: string;
+        };
+        /** @description En mottagare med skäl. */
+        Recipient: {
+            /**
+             * Format: uuid
+             * @description Barnet, när mottagaren är vårdnadshavare.
+             */
+            child_id?: string | null;
+            email?: string | null;
+            /**
+             * Format: uuid
+             * @description Vårdnadshavaren som person, om hen finns i registret.
+             */
+            guardian_person_id?: string | null;
+            name: string;
+            /**
+             * Format: uuid
+             * @description Medlemmen, när mottagaren är medlemmen själv.
+             */
+            person_id?: string | null;
+            /** @description Varför personen får utskicket, t.ex. "Vårdnadshavare till Juni Björk (Spårhundarna)". */
+            reasons: string[];
+        };
+        RecipientStatus: {
+            email: string;
+            last_error?: string | null;
+            name: string;
+            reasons: string[];
+            /** @description `pending`, `sent` eller `failed`. */
+            status: string;
+        };
         RefDto: {
             /** Format: uuid */
             id: string;
             name: string;
+        };
+        Register: {
+            food?: string;
+            /** Format: uuid */
+            person_id: string;
+            session_ids?: string[];
+        };
+        RegistrationOption: {
+            /** @description Arrangemanget riktar sig till personen. */
+            in_target: boolean;
+            name: string;
+            /** Format: uuid */
+            person_id: string;
+        };
+        ReportStep: {
+            /** Format: uuid */
+            step_id: string;
+        };
+        ReturnScan: {
+            address_text: string;
+            /** @description Brevet var redan registrerat som returpost. */
+            already: boolean;
+            group_name: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            invoice_id: string;
+            member: string;
+            payer_name: string;
+            /** Format: date-time */
+            scanned_at: string;
         };
         RoleGrantDto: {
             /** Format: uuid */
@@ -1444,6 +2952,10 @@ export interface components {
              */
             to?: string | null;
         };
+        RoleRef: {
+            key: string;
+            label: string;
+        };
         RosterEntry: {
             /** Format: int32 */
             age: number;
@@ -1457,6 +2969,92 @@ export interface components {
             placed: boolean;
             /** @description `present`, `absent`, `excused` eller `null` (inte registrerad). */
             status?: string | null;
+        };
+        /** @description Årets regler och belopp. Beloppen i prototypen är påhittade. */
+        Rules: {
+            /** Format: int32 */
+            max_age: number;
+            /** Format: int32 */
+            min_age: number;
+            min_members: number;
+            /**
+             * Format: int32
+             * @description Andel av medlemmarna som ska vara inom åldersspannet, i procent.
+             */
+            min_share_pct: number;
+            /**
+             * Format: int64
+             * @description Bidrag per godkänd medlemsförening (öre), förra årets belopp.
+             */
+            per_association_ore: number;
+            /**
+             * Format: int64
+             * @description Bidrag per medlem i åldersspannet (öre), förra årets belopp.
+             */
+            per_member_ore: number;
+        };
+        RunInfo: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date */
+            cutoff: string;
+            /** Format: date */
+            due_date: string;
+            group_name: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            invoice_count: number;
+            /** Format: int64 */
+            paid: number;
+            /** Format: int64 */
+            paid_ore: number;
+            /** Format: int64 */
+            returned: number;
+            /** Format: int32 */
+            term_id: number;
+            /** Format: int64 */
+            total_ore: number;
+        };
+        RunPreview: {
+            /** @description Redan bekräftade för terminen (t.ex. betalt), som inte får någon faktura. */
+            already_paid: number;
+            /** @description Antal fakturor per kanal. */
+            by_channel: {
+                [key: string]: number;
+            };
+            /** @description Belopp per nivå: förbundet, distriktet och kåren. */
+            by_owner: components["schemas"]["OwnerTotal"][];
+            /** Format: date */
+            cutoff: string;
+            /** Format: date */
+            due_date: string;
+            /** @description Avgiftsfria (0 kr) som inte får någon faktura. */
+            free: number;
+            invoices: components["schemas"]["DraftInvoice"][];
+            run?: components["schemas"]["RunInfo"] | null;
+            term: string;
+            /** Format: int64 */
+            total_ore: number;
+        };
+        SaveMeeting: {
+            adjuster_ids: string[];
+            audit: string;
+            bylaws_accepted: boolean;
+            /** Format: uuid */
+            chair_id?: string | null;
+            decisions: string;
+            elections: {
+                [key: string]: string;
+            };
+            /** Format: date */
+            held_on: string;
+            present: string[];
+            report: string;
+            /** Format: uuid */
+            secretary_id?: string | null;
+            /** Format: int32 */
+            year: number;
         };
         SavedView: {
             /** Format: date-time */
@@ -1473,11 +3071,86 @@ export interface components {
             query: string;
             shared: boolean;
         };
+        ScanReturn: {
+            /** @description Returkoden (`SN2R:…`), betal-QR:ens innehåll eller OCR-numret. */
+            code: string;
+        };
+        ScheduleInfo: {
+            description: string;
+            /** Format: int64 */
+            every_seconds: number;
+            name: string;
+        };
+        ScoutProgress: {
+            /** @description Tagna märken. */
+            badges: string[];
+            done: string[];
+            first_name: string;
+            /** Format: uuid */
+            id: string;
+            last_name: string;
+            pending: string[];
+        };
+        SendMessage: components["schemas"]["Draft"] & {
+            attachments?: components["schemas"]["NewAttachment"][];
+            /** @description Testutskick till avsändaren själv. */
+            test?: boolean;
+        };
+        Session: {
+            /** Format: int32 */
+            capacity?: number | null;
+            /** Format: date-time */
+            ends_at: string;
+            /** Format: uuid */
+            id: string;
+            leader: string;
+            name: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: int64 */
+            taken: number;
+        };
+        SetFee: {
+            /** Format: int32 */
+            amount_ore: number;
+            fee_group?: string | null;
+            label: string;
+            /** @description Termin, t.ex. `VT2027`. */
+            term: string;
+        };
         SetModule: {
             /** @description `true` eller `false`. `null` tar bort enhetens eget val, så att valet ärvs igen. */
             enabled?: boolean | null;
             /** @description Lås valet för underliggande enheter (förbund och distrikt). */
             locked?: boolean;
+        };
+        Signature: {
+            auth_level: string;
+            /** @description Protokollets hash (SHA-256, hex) vid justeringen. */
+            hash: string;
+            name: string;
+            role: string;
+            /** Format: date-time */
+            signed_at: string;
+        };
+        StateGrant: {
+            application?: components["schemas"]["ApplicationInfo"] | null;
+            can_manage: boolean;
+            /** @description Vald nivå: `group`, `troop` eller `patrol`. Standard: den som ger mest. */
+            level: string;
+            level_chosen: boolean;
+            levels: components["schemas"]["LevelResult"][];
+            /** @description Det som saknas innan ansökan kan skickas. */
+            missing: string[];
+            rules: components["schemas"]["Rules"];
+            /**
+             * Format: date-time
+             * @description När ögonblicksbilden togs. Saknas: kontrollen bygger på läget just nu.
+             */
+            snapshot_taken_at?: string | null;
+            suggestions: string[];
+            /** Format: int32 */
+            year: number;
         };
         Statistics: {
             /** @description Aktiva medlemmar per åldersgrupp och kön. */
@@ -1496,6 +3169,21 @@ export interface components {
             troop_types: components["schemas"]["TroopTypeStats"][];
             /** @description Väntelistan per önskad gren. Tom för avdelningar. */
             waiting: components["schemas"]["WaitingStats"][];
+        };
+        Step: {
+            /** Format: uuid */
+            badge_id?: string | null;
+            /** @description `attendance` (närvaro räcker) eller `leader` (ledaren godkänner). */
+            completion: string;
+            description: string;
+            /** Format: uuid */
+            id: string;
+            key: string;
+            name: string;
+            /** Format: int32 */
+            x: number;
+            /** Format: int32 */
+            y: number;
         };
         TermAttendanceSummary: {
             term: string;
@@ -1590,6 +3278,17 @@ export interface components {
             held: number;
             troop: components["schemas"]["BodyRef"];
         };
+        TroopProgram: {
+            /** @description Om den inloggade får pricka av, godkänna och koppla steg till möten. */
+            can_write: boolean;
+            map?: components["schemas"]["ProgramMap"] | null;
+            /** @description Terminens möten med sina steg. Saknas när modulen Närvaro är av. */
+            meetings?: components["schemas"]["MeetingSteps"][] | null;
+            /** @description Avprickningar som väntar på att en ledare godkänner dem. */
+            pending: components["schemas"]["PendingItem"][];
+            scouts: components["schemas"]["ScoutProgress"][];
+            term: string;
+        };
         TroopRefDto: {
             /** Format: uuid */
             id: string;
@@ -1633,6 +3332,50 @@ export interface components {
             /** Format: double */
             median_days?: number | null;
             troop_type?: string | null;
+        };
+        WebhookDelivery: {
+            /** Format: int32 */
+            attempts: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int32 */
+            duration_ms?: number | null;
+            /** Format: uuid */
+            endpoint_id: string;
+            endpoint_url: string;
+            /** @description Händelsetyp, t.ex. `placement.changed`. */
+            event: string;
+            /** Format: date-time */
+            finished_at?: string | null;
+            /** Format: int64 */
+            id: number;
+            last_error?: string | null;
+            /** Format: int32 */
+            response_status?: number | null;
+            /** @description `pending` (skickas eller försöks igen), `delivered`, `failed` (gavs upp) eller `cancelled`. */
+            status: string;
+        };
+        WebhookInfo: {
+            /** Format: date-time */
+            created_at: string;
+            created_by?: string | null;
+            description: string;
+            /** @description Händelser som skickas. Tom lista: alla. */
+            events: string[];
+            /** Format: uuid */
+            id: string;
+            url: string;
+        };
+        Webhooks: {
+            /** @description Händelser som kan väljas. */
+            available_events: string[];
+            /** @description De senaste 30 leveranserna till kårens mottagare. */
+            deliveries: components["schemas"]["WebhookDelivery"][];
+            endpoints: components["schemas"]["WebhookInfo"][];
+        };
+        YearBody: {
+            /** Format: int32 */
+            year: number;
         };
     };
     responses: never;
@@ -1798,12 +3541,410 @@ export interface operations {
             };
         };
     };
+    list: {
+        parameters: {
+            query?: {
+                /** @description `mine` (Mina, även tidigare), `for_you` (För dig) eller `all` (Alla kommande). */
+                tab?: string;
+                /** @description Fritext i namn, plats och arrangör. */
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityRow"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_activity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Arrangemangets id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityDetail"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    participants_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Arrangemangets id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParticipantRow"][];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    check_in: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Arrangemangets id */
+                id: string;
+                /** @description Personens id */
+                person: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckIn"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Arrangemangets id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Register"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityDetail"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Arrangemangets id */
+                id: string;
+                /** @description Personens id */
+                person: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityDetail"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     revoke_key: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 /** @description Nyckelns id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    import_bgmax: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportBgMax"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Filen är redan inläst */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    invoice_pdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Fakturans id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_returns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnScan"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    scan_return: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScanReturn"];
+            };
+        };
+        responses: {
+            /** @description Redan registrerad */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnScan"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnScan"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    undo_return: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Skanningens id */
                 id: string;
             };
             cookie?: never;
@@ -1847,6 +3988,237 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    organized: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Arrangörens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityRow"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Arrangörens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewActivity"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityDetail"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_annual_meeting: {
+        parameters: {
+            query?: {
+                /** @description Bidragsår (året som ögonblicksbilden 31 december gäller). Standard: innevarande år. */
+                year?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Avdelningens eller patrullens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnualMeeting"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    save_annual_meeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Avdelningens eller patrullens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveMeeting"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnualMeeting"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    protocol_pdf: {
+        parameters: {
+            query?: {
+                /** @description Bidragsår (året som ögonblicksbilden 31 december gäller). Standard: innevarande år. */
+                year?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Avdelningens eller patrullens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    sign_annual_meeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Avdelningens eller patrullens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnualMeeting"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2001,6 +4373,266 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    demo_bgmax: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kårens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoFile"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_fees: {
+        parameters: {
+            query?: {
+                /** @description Termin, t.ex. `HT2026`, `VT 2027` eller termins-id `20261`. Standard: innevarande termin. */
+                term?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Kårens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeeRow"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_fee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Enhetens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetFee"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Fee"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_invoices: {
+        parameters: {
+            query?: {
+                /** @description Termin, t.ex. `HT2026`, `VT 2027` eller termins-id `20261`. Standard: innevarande termin. */
+                term?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Kårens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceRow"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    preview: {
+        parameters: {
+            query?: {
+                /** @description Termin, t.ex. `HT2026`, `VT 2027` eller termins-id `20261`. Standard: innevarande termin. */
+                term?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Kårens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunPreview"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_runs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Enhetens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunInfo"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kårens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRun"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunInfo"];
+                };
+            };
+            /** @description Kräver färsk inloggning */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2302,6 +4934,209 @@ export interface operations {
             };
         };
     };
+    get_lists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kårens eller avdelningens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListInfo"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kårens eller avdelningens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateList"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListInfo"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_messages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kårens eller avdelningens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageSummary"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    send_message: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kårens eller avdelningens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendMessage"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageSummary"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description För många utskick i dag */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kårens eller avdelningens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Draft"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preview"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     create_meetings: {
         parameters: {
             query?: never;
@@ -2503,6 +5338,251 @@ export interface operations {
             };
         };
     };
+    get_troop_program: {
+        parameters: {
+            query?: {
+                /** @description Termin, t.ex. `HT2026`, `VT 2027` eller termins-id `20261`. Standard: innevarande termin. */
+                term?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Avdelningens id eller nyckel, t.ex. `troop-5003` */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TroopProgram"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_progress: {
+        parameters: {
+            query?: {
+                /** @description Termin, t.ex. `HT2026`, `VT 2027` eller termins-id `20261`. Standard: innevarande termin. */
+                term?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Avdelningens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgressAction"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TroopProgram"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_state_grant: {
+        parameters: {
+            query?: {
+                /** @description Bidragsår (året som ögonblicksbilden 31 december gäller). Standard: innevarande år. */
+                year?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Kårens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateGrant"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    choose_level: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kårens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChooseLevel"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateGrant"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    snapshot_now: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kårens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateGrant"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kårens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["YearBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateGrant"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     statistics: {
         parameters: {
             query?: never;
@@ -2597,6 +5677,175 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Problem"];
                 };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_webhooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kårens id eller nyckel, t.ex. `group-1001` */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Webhooks"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kårens id eller nyckel */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateWebhook"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedWebhook"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Listans id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_message: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Utskickets id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageDetail"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_attachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Utskickets id */
+                id: string;
+                /** @description Bilagans id */
+                attachment: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Filen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             404: {
                 headers: {
@@ -2809,6 +6058,48 @@ export interface operations {
             };
         };
     };
+    put_meeting_steps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Mötets id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeetingStepsUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingStepsUpdate"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_catalog: {
         parameters: {
             query?: never;
@@ -2866,6 +6157,85 @@ export interface operations {
             };
         };
     };
+    person_activities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Personens id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyActivity"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    person_attendance: {
+        parameters: {
+            query?: {
+                /** @description Termin, t.ex. `HT2026`, `VT 2027` eller termins-id `20261`. Standard: innevarande termin. */
+                term?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Personens id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonAttendance"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     person_audit: {
         parameters: {
             query?: never;
@@ -2887,6 +6257,194 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    person_invoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Personens id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceRow"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    person_archive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Personens id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArchiveItem"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_person_program: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Personens id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonProgram"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    report_step: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Personens id (den inloggade) */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportStep"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonProgram"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    withdraw_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Personens id (den inloggade) */
+                id: string;
+                /** @description Stegets id */
+                step: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonProgram"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2934,6 +6492,33 @@ export interface operations {
             };
         };
     };
+    list_permissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionInfo"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     delete_view: {
         parameters: {
             query?: never;
@@ -2959,6 +6544,62 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Problem"];
                 };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    revoke_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Mottagarens id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    ping_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Mottagarens id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             404: {
                 headers: {

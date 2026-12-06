@@ -27,11 +27,15 @@ pub mod auth;
 pub mod authz;
 pub mod config;
 pub mod error;
+pub mod events;
+pub mod jobs;
 pub mod modules;
 pub mod oidc;
 pub mod openapi;
+pub mod pdf;
 pub mod routes;
 pub mod seed;
+pub mod services;
 
 pub use config::Config;
 
@@ -96,7 +100,8 @@ fn security_headers(router: Router) -> Router {
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         (header::X_FRAME_OPTIONS, "DENY"),
         (header::REFERRER_POLICY, "strict-origin-when-cross-origin"),
-        (HeaderName::from_static("permissions-policy"), "camera=(), microphone=(), geolocation=(), payment=()"),
+        // Kameran får användas av den egna webbplatsen (skanning av returpost), aldrig av inbäddat innehåll.
+        (HeaderName::from_static("permissions-policy"), "camera=(self), microphone=(), geolocation=(), payment=()"),
         (HeaderName::from_static("cross-origin-opener-policy"), "same-origin"),
     ];
     headers.into_iter().fold(router, |r, (name, value)| {

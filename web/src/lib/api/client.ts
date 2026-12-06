@@ -31,6 +31,8 @@ export type AuditEntry = Schemas['AuditEntry'];
 export type ApiKeyInfo = Schemas['ApiKeyInfo'];
 export type CreatedApiKey = Schemas['CreatedApiKey'];
 export type ModuleInfo = Schemas['ModuleInfo'];
+export type PermissionInfo = Schemas['PermissionInfo'];
+export type PersonTabInfo = Schemas['PersonTabDto'];
 export type BodyModule = Schemas['BodyModule'];
 export type NavItem = Schemas['NavItem'];
 export type Statistics = Schemas['Statistics'];
@@ -44,7 +46,8 @@ export class ApiError extends Error {
 	}
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** Anrop till API:t. Används av `api` nedan och av modulernas egna anrop i `#lib/modules/<modul>/`. */
+export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
 	const headers: Record<string, string> = { accept: 'application/json' };
 	if (body !== undefined) headers['content-type'] = 'application/json';
 	// Muterande anrop kräver CSRF-headern (se servern).
@@ -99,6 +102,7 @@ export const api = {
 		request<CreatedApiKey>('POST', `/v1/bodies/${id}/api-keys`, body),
 	revokeApiKey: (id: string) => request<void>('DELETE', `/v1/api-keys/${id}`),
 	modules: () => request<ModuleInfo[]>('GET', '/v1/modules'),
+	permissions: () => request<PermissionInfo[]>('GET', '/v1/permissions'),
 	bodyModules: (id: string) => request<BodyModule[]>('GET', `/v1/bodies/${id}/modules`),
 	/** `enabled: null` tar bort enhetens eget val, så att valet ärvs igen. */
 	setModule: (id: string, module: string, body: { enabled: boolean | null; locked?: boolean }) =>
@@ -120,6 +124,19 @@ export function moduleCatalog(): Promise<ModuleInfo[]> {
 	return catalog;
 }
 
+// Behörigheterna (kärnans och modulernas) med namn. Hämtas en gång per sidladdning.
+let permissions: Promise<Record<string, PermissionInfo>> | null = null;
+export function permissionCatalog(): Promise<Record<string, PermissionInfo>> {
+	permissions ??= api
+		.permissions()
+		.then((list) => Object.fromEntries(list.map((p) => [p.key, p])))
+		.catch((e) => {
+			permissions = null;
+			throw e;
+		});
+	return permissions;
+}
+
 export const troopTypes: { key: string; label: string }[] = [
 	{ key: 'familj', label: 'Familj' },
 	{ key: 'baver', label: 'Bäver' },
@@ -133,21 +150,6 @@ export const troopTypes: { key: string; label: string }[] = [
 
 export const troopTypeLabel = (key?: string | null) =>
 	troopTypes.find((t) => t.key === key)?.label ?? key ?? '';
-
-export const permissionLabels: Record<string, string> = {
-	body_read: 'Se enheten',
-	members_read: 'Se medlemmar',
-	members_contact_read: 'Se kontaktuppgifter',
-	personal_read: 'Se personuppgifter',
-	national_id_read: 'Visa personnummer (loggas)',
-	members_manage: 'Hantera medlemskap',
-	attendance_read: 'Se närvaro',
-	attendance_write: 'Registrera närvaro',
-	reports_read: 'Rapporter',
-	audit_read: 'Revisionslogg',
-	economy_read: 'Se avgifter och betalningar',
-	modules_manage: 'Välja moduler'
-};
 
 type Tone = '' | 'green' | 'red' | 'accent' | 'blue';
 export type Labelled = { label: string; tone: Tone };

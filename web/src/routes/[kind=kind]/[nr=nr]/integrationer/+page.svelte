@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { api, ApiError, fmtDate, fmtDateTime, type ApiKeyInfo, type CreatedApiKey } from '#lib/api/client.ts';
+	import Webhooks from '#lib/modules/integrations/Webhooks.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -163,6 +164,8 @@
 			</p>
 		</section>
 	</div>
+
+	<Webhooks bodyKey={key} />
 {/if}
 
 <style>

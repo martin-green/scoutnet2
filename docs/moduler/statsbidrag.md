@@ -241,7 +241,7 @@ Modulens egna tabeller ligger i schemat `state_grant`:
 
 | Etapp | Innehåll | Klart när |
 |---|---|---|
-| 0. Demo i prototypen (cirka 1 vecka) | Regelkontroll och jämförelse mellan nivåerna på syntetiska data, ögonblicksbild, årsmötesguiden för en patrull med protokoll som PDF, förifylld ansökan | Hela flödet för en patrull kan visas |
+| 0. Demo i prototypen ✅ | Regelkontroll och jämförelse mellan nivåerna på syntetiska data, ögonblicksbild, årsmötesguiden för en patrull med protokoll som PDF, förifylld ansökan | Hela flödet för en patrull kan visas Klart 2026-12-01: regelkontroll och jämförelse mellan kår, avdelningar och patruller med förslag, nivåval, låst ögonblicksbild (jobb 31 december, eller för hand i demon), årsmötesguiden för kår, avdelning och patrull med justering (färsk inloggning, SHA-256 av protokollet) och protokoll som PDF, och ansökan som kontrollerar att allt finns. Godkännande per förening, avgiftsbefriade, kansliets arbete och revision återstår. Reglerna ligger i koden (`rules.rs`) tills bidragsåren blir data. |
 | 1. Förberedelse och ögonblicksbild | Regelkontroll under hösten, påminnelser, låst ögonblicksbild | Används hösten före första digitala ansökan |
 | 2. Årsmöten och ansökan | Årsmötesguiden, justering med ScoutID, förifylld ansökan, godkännande, bekräftelser från avgiftsbefriade | Pilotkårer söker digitalt (med PDF som reserv) |
 | 3. Kansliet och revision | Översikt, stickprov, revisorsåtkomst, underlag till MUCF, utbetalning | Kansliet hanterar en hel omgång i Scoutnet 2 |
